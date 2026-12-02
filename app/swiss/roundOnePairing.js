@@ -11,8 +11,11 @@ export const generateRoundOne = (players, method, tournamentId) => {
     // Alfabetik: İsim A-Z
     pool.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
   } else if (method === 'random') {
-    // Random: Tamamen karışık kura
-    pool.sort(() => Math.random() - 0.5);
+    // Random: Fisher-Yates ile yansız karışık kura
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
   }
 
   const batchData = { matches: [], bye: null };

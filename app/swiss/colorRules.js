@@ -1,47 +1,69 @@
-// app/lib/swiss/colorRules.js
+// app/swiss/colorRules.js
+// FIDE C.04.3 madde 1.6-1.7 (renk tercihi) ve madde 5 (renk dağıtımı).
 
-export const calculateColorPreference = (player, round) => {
-  const diff = (player.whiteCount || 0) - (player.blackCount || 0);
-  const history = String(player.colorHistory || "");
-  const lastColor = history[0];
-  const last2 = history.substring(0, 2);
+// Yalnızca oynanmış renkler sayılır (bye "N" yazılmaz; yine de eski verideki N'ler yok sayılır).
+export const playedColours = (history) => String(history || "").replace(/[^WB]/g, "");
 
-  // PDF Sayfa 6 - 7.a: Mutlak Tercih (WWW-BBB engeli veya fark 2)
-  if (last2 === "WW" || diff >= 2) return { pref: "B", weight: 1000, isAbsolute: true };
-  if (last2 === "BB" || diff <= -2) return { pref: "W", weight: 1000, isAbsolute: true };
+const countOf = (hist, ch) => hist.split("").filter((c) => c === ch).length;
 
-  // PDF Sayfa 6 - 7.b & 7.d: Kuvvetli Tercih (Tek turlar öncelikli)
-  const isOddRound = round % 2 !== 0;
-  if (diff !== 0) {
-    return { 
-      pref: diff > 0 ? "B" : "W", 
-      weight: isOddRound ? 100 : 50, 
-      isAbsolute: false 
-    };
-  }
+// strength: 3 mutlak, 2 kuvvetli, 1 hafif, 0 tercih yok (madde 1.7.4)
+export const calculateColorPreference = (player) => {
+  const hist = playedColours(player.colorHistory);
+  if (hist.length === 0) return { pref: null, weight: 0, strength: 0, isAbsolute: false, diff: 0 };
 
-  // PDF Sayfa 6 - 7.c: Zayıf Tercih
-  return { 
-    pref: lastColor === "W" ? "B" : "W", 
-    weight: 10, 
-    isAbsolute: false 
-  };
+  const w = Number.isFinite(Number(player.whiteCount)) ? Number(player.whiteCount) : countOf(hist, "W");
+  const b = Number.isFinite(Number(player.blackCount)) ? Number(player.blackCount) : countOf(hist, "B");
+  const diff = w - b;
+  const last2 = hist.substring(0, 2);
+
+  if (last2 === "WW" || diff >= 2) return { pref: "B", weight: 1000, strength: 3, isAbsolute: true, diff };
+  if (last2 === "BB" || diff <= -2) return { pref: "W", weight: 1000, strength: 3, isAbsolute: true, diff };
+  if (diff !== 0) return { pref: diff > 0 ? "B" : "W", weight: 100, strength: 2, isAbsolute: false, diff };
+  return { pref: hist[0] === "W" ? "B" : "W", weight: 10, strength: 1, isAbsolute: false, diff };
 };
 
-export const assignColor = (p1, p2, round) => {
-  const pref1 = calculateColorPreference(p1, round);
-  const pref2 = calculateColorPreference(p2, round);
+const rankOf = (p, ctx) => (ctx.tpn && ctx.tpn.has(p.id) ? ctx.tpn.get(p.id) : Number(p.bNo || 0));
 
-  if (pref1.pref !== pref2.pref) {
-    return pref1.pref === "W" ? "WB" : "BW";
+// Daha üst sıradaki oyuncu: önce puan, sonra TPN (madde 1.2)
+const higherRanked = (a, b, ctx) => {
+  if ((a.points || 0) !== (b.points || 0)) return (a.points || 0) > (b.points || 0) ? a : b;
+  return rankOf(a, ctx) <= rankOf(b, ctx) ? a : b;
+};
+
+// Dönüş: "WB" => p1 Beyaz, p2 Siyah; "BW" => p1 Siyah, p2 Beyaz
+// ctx: { tpn: Map(id -> TPN), initialColor: "W" | "B" }
+export const assignColor = (p1, p2, round, ctx = {}) => {
+  const a = calculateColorPreference(p1, round);
+  const b = calculateColorPreference(p2, round);
+  const initial = ctx.initialColor === "B" ? "B" : "W";
+  const give = (p, c) => (p === p1 ? (c === "W" ? "WB" : "BW") : (c === "W" ? "BW" : "WB"));
+
+  // 5.2.1 Her iki tercihi de ver
+  if (a.pref && b.pref && a.pref !== b.pref) return give(p1, a.pref);
+  if (a.pref && !b.pref) return give(p1, a.pref);
+  if (!a.pref && b.pref) return give(p2, b.pref);
+
+  // 5.2.2 Daha güçlü tercihi ver; ikisi de mutlaksa renk farkı daha geniş olana
+  if (a.pref && b.pref) {
+    if (a.strength !== b.strength) return a.strength > b.strength ? give(p1, a.pref) : give(p2, b.pref);
+    if (a.isAbsolute && Math.abs(a.diff) !== Math.abs(b.diff)) {
+      return Math.abs(a.diff) > Math.abs(b.diff) ? give(p1, a.pref) : give(p2, b.pref);
+    }
   }
 
-  if (pref1.weight !== pref2.weight) {
-    return pref1.weight > pref2.weight 
-      ? (pref1.pref === "W" ? "WB" : "BW")
-      : (pref2.pref === "W" ? "BW" : "WB");
+  // 5.2.3 Biri Beyaz diğeri Siyah oynadığı en son tura göre renkleri değiştir
+  const ha = playedColours(p1.colorHistory);
+  const hb = playedColours(p2.colorHistory);
+  for (let i = 0; i < Math.min(ha.length, hb.length); i++) {
+    if (ha[i] !== hb[i]) return give(p1, ha[i] === "W" ? "B" : "W");
   }
 
-  // PDF E.5: Eşitlikte bNo'su küçük olana sırası gelen renk verilir
-  return p1.bNo < p2.bNo ? (pref1.pref === "W" ? "WB" : "BW") : "BW";
+  // 5.2.4 Daha üst sıradaki oyuncunun tercihi
+  const hi = higherRanked(p1, p2, ctx);
+  const hiPref = hi === p1 ? a : b;
+  if (hiPref.pref) return give(hi, hiPref.pref);
+
+  // 5.2.5 Üst sıradaki TPN tekse başlangıç rengi, çiftse tersi
+  const odd = rankOf(hi, ctx) % 2 === 1;
+  return give(hi, odd ? initial : initial === "W" ? "B" : "W");
 };

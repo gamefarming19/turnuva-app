@@ -5,6 +5,7 @@ import { collection, onSnapshot, query, where, doc, getDocs, getDoc } from "fire
 import { useParams, useSearchParams } from "next/navigation";
 import { Search, ListOrdered, Swords, X, Hash, EyeOff, ChevronLeft, Activity, Lock } from "lucide-react";
 import Link from "next/link";
+import { computeStandings } from "../../swiss/standings";
 
 export default function SpectatorPageWrapper() {
   return (
@@ -84,32 +85,11 @@ function MobileSpectatorView() {
   }, [matches, tournament]);
 
   // 🧠 SIRALAMA MOTORU (Sadece Görünen Maçlarla)
+  // Yönetici ekranı ile aynı hesap (swiss/standings.js): aynı puan, BH-C1, SB, BHs ve WIN.
   const standings = useMemo(() => {
-    const avgPoints = players.length > 0 ? players.reduce((sum, p) => sum + (p.points || 0), 0) / players.length : 0;
-    const list = players.map(player => {
-        const myVisibleMatches = visibleMatches.filter(m => (m.p1_id === player.id || m.p2_id === player.id) && m.status === 'completed');
-        let pts = 0; let wins = 0;
-        myVisibleMatches.forEach(m => {
-            if (m.p1_id === player.id && m.result === "1-0") { pts += 1; wins += 1; }
-            else if (m.p2_id === player.id && m.result === "0-1") { pts += 1; wins += 1; }
-            else if (m.result === "0.5-0.5") pts += 0.5;
-            else if (m.p1_id === player.id && m.p2 === "BYE") { pts += 1; wins += 1; }
-        });
-        const oppPoints = myVisibleMatches.map(m => {
-            const oppId = m.p1_id === player.id ? m.p2_id : m.p1_id;
-            if (oppId === "BYE") return avgPoints;
-            const oppM = visibleMatches.filter(vm => (vm.p1_id === oppId || vm.p2_id === oppId) && vm.status === 'completed');
-            return oppM.reduce((sum, vm) => {
-                if (vm.p1_id === oppId && vm.result === "1-0") return sum + 1;
-                if (vm.p2_id === oppId && vm.result === "0-1") return sum + 1;
-                return vm.result === "0.5-0.5" ? sum + 0.5 : sum;
-            }, 0);
-        });
-        const bh_c1 = oppPoints.length > 1 ? oppPoints.reduce((a,b)=>a+b,0) - Math.min(...oppPoints) : oppPoints.reduce((a,b)=>a+b,0);
-        return { ...player, currentPoints: pts, bh_c1, wins };
-    }).sort((a,b) => b.currentPoints - a.currentPoints || b.bh_c1 - a.bh_c1 || a.bNo - b.bNo);
+    const list = computeStandings(players, visibleMatches, { maxRounds: Number(tournament?.maxRounds || 7) });
     return list.filter(p => p.name.includes(search.toUpperCase()));
-  }, [players, visibleMatches, search]);
+  }, [players, visibleMatches, search, tournament]);
 
   const visibleCols = tournament?.spectatorSettings?.visibleColumns || ["rank", "bNo", "name", "points"];
 
@@ -183,7 +163,7 @@ function MobileSpectatorView() {
                         {visibleCols.includes('points') && <td className="p-4 text-indigo-400 text-base font-black bg-indigo-400/5">{p.currentPoints}</td>}
                         {visibleCols.includes('bh') && <td className="p-4 opacity-30">{(p.bh_c1 || 0).toFixed(1)}</td>}
                         {visibleCols.includes('sb') && <td className="p-4 opacity-30">{(p.sb || 0).toFixed(1)}</td>}
-                        {visibleCols.includes('bhs') && <td className="p-4 opacity-30">{(p.bh_full || 0).toFixed(1)}</td>}
+                        {visibleCols.includes('bhs') && <td className="p-4 opacity-30">{(p.bh_sum || 0).toFixed(1)}</td>}
                         {visibleCols.includes('winp') && <td className="p-4 opacity-30">{p.wins || 0}</td>}
                          {visibleCols.includes('school') && <td className="p-4 text-left opacity-30 text-[9px] uppercase truncate max-w-[100px]">{p.school || '-'}</td> }
                          {visibleCols.includes('city') && <td className="p-4 opacity-30 text-[9px] uppercase">{p.city || '-'}</td>}
@@ -202,7 +182,7 @@ function MobileSpectatorView() {
                   <div key={m.id} className="bg-slate-800/40 p-6 rounded-[2.5rem] border border-slate-700/50 relative shadow-xl overflow-hidden group">
                     <div className="absolute top-0 left-0 bg-indigo-600 px-4 py-1.5 rounded-br-2xl flex items-center gap-2 shadow-lg">
                       <Hash size={12} className="text-indigo-200" />
-                      <span className="text-[10px] font-black text-white uppercase italic">TUR {m.round} — MASA {m.tableNumber === 99 ? 'BYE' : m.tableNumber}</span>
+                      <span className="text-[10px] font-black text-white uppercase italic">TUR {m.round} — MASA {(m.isBye || m.p2_id === 'BYE') ? 'BYE' : m.tableNumber}</span>
                     </div>
                     <div className="flex justify-between items-center text-center mt-6">
                       <div className="flex-1 min-w-0 text-left"><span className="text-[8px] block opacity-40 mb-1 font-black">B.NO: {m.p1_bNo}</span><span className="text-sm font-black text-white uppercase truncate block tracking-tighter">{m.p1}</span></div>

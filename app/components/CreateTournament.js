@@ -28,10 +28,14 @@ export default function CreateTournament({ user, isDemo, existingTournamentsCoun
       });
     }
     if (!tName) return Swal.fire("Hata", "Turnuva adı girin", "error");
+    const rounds = Number(maxRounds);
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 15) {
+      return Swal.fire("Hata", "Tur sayısı 1 ile 15 arasında bir tam sayı olmalı.", "error");
+    }
     try {
       await addDoc(collection(db, "tournaments"), {
         name: tName,
-         maxRounds: Number(maxRounds),
+         maxRounds: rounds,
         customFields,
         ownerUid: user.uid,
         createdAt: new Date(),

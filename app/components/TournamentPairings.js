@@ -7,6 +7,7 @@ import {
 import { Info, X, RotateCcw, RefreshCw, Edit3 } from "lucide-react";
 import Swal from "sweetalert2";
 import { submitMatchResult } from "../swiss/matchActions";
+import { recomputePlayerState } from "../swiss/playerState";
 import ResultModal from "./ResultModal";
 export default function TournamentPairings({ selectedT, players, calculatedPlayers, matches, user }) {
   const [activeInfoId, setActiveInfoId] = useState(null); 
@@ -31,19 +32,20 @@ export default function TournamentPairings({ selectedT, players, calculatedPlaye
       Swal.fire({ title: 'Geri alınıyor...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
       const batch = writeBatch(db);
       const roundMatches = matches.filter(m => m.round === maxRound);
+      const remaining = matches.filter(m => m.round !== maxRound);
 
-      for (const m of roundMatches) {
-        if (m.status === 'completed') {
-            // ID bazlı puan geri alma
-            if (m.result === "1-0" && m.p1_id) batch.update(doc(db, "players", m.p1_id), { points: increment(-1), win_count: increment(-1) });
-            if (m.result === "0-1" && m.p2_id) batch.update(doc(db, "players", m.p2_id), { points: increment(-1), win_count: increment(-1) });
-            if (m.result === "0.5-0.5") {
-                if(m.p1_id) batch.update(doc(db, "players", m.p1_id), { points: increment(-0.5) });
-                if(m.p2_id) batch.update(doc(db, "players", m.p2_id), { points: increment(-0.5) });
-            }
-        }
-        batch.delete(doc(db, "matches", m.id));
-      }
+      // Puan, renk sayaçları, renk geçmişi ve bye işareti kalan maçlardan YENİDEN hesaplanır.
+      // (Eskiden yalnızca puan geri alınıyor, renk ve bye durumu bozuk kalıyordu.)
+      const rebuilt = recomputePlayerState(players, remaining);
+      roundMatches.forEach(m => batch.delete(doc(db, "matches", m.id)));
+      players.forEach(p => {
+        const s = rebuilt.get(p.id);
+        if (!s) return;
+        batch.update(doc(db, "players", p.id), {
+          points: s.points, win_count: s.win_count, whiteCount: s.whiteCount,
+          blackCount: s.blackCount, colorHistory: s.colorHistory, receivedBye: s.receivedBye
+        });
+      });
       await batch.commit();
       Swal.fire("Başarılı", "Tur geri alındı.", "success");
     }
@@ -157,7 +159,7 @@ const resetAllMatches = async () => {
                :'border-gray-200 bg-gray-25 shadow-lg shadow-gray-500'}`}               
                >
                   <div className="flex justify-between items-start mb-6 text-left relative z-10">
-                      <span className="text-[9px] font-black bg-slate-900 text-white px-4 py-1.5 rounded-full uppercase italic tracking-widest leading-none">TUR {m.round} — Masa {m.tableNumber}</span>
+                      <span className="text-[9px] font-black bg-slate-900 text-white px-4 py-1.5 rounded-full uppercase italic tracking-widest leading-none">TUR {m.round} — {(m.isBye || m.p2_id === "BYE") ? "BYE" : `Masa ${m.tableNumber}`}</span>
                       {m.status === 'completed' && (
                           <button onClick={()=>setActiveInfoId(activeInfoId === m.id ? null : m.id)} className={`p-1.5 rounded-xl transition-all ${activeInfoId === m.id ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-500'}`}><Info size={16} /></button>
                       )}

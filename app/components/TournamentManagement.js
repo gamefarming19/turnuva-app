@@ -16,6 +16,7 @@ import PlayerRegistration from "./PlayerRegistration";
 import TournamentPairings from "./TournamentPairings";
 import SpectatorSettings from "./SpectatorSettings";
 import { runProfessionalSwiss } from "../swiss/pairingEngine";
+import { computeStandings } from "../swiss/standings";
 import Swal from "sweetalert2";
 import * as XLSX from "xlsx";
 
@@ -39,48 +40,12 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
   }, [selectedT]);
 
   // 2. SIRALAMA VE AVERAJ MOTORU
-  const calculatedPlayers = useMemo(() => {
-    const avgPoints = players.length > 0 ? players.reduce((sum, p) => sum + (p.points || 0), 0) / players.length : 0;
-    const baseStats = players.map(player => {
-        const myMatches = matches.filter(m => (m.p1_id === player.id || m.p2_id === player.id) && m.status === 'completed');
-        const oppPoints = myMatches.map(m => {
-            if (m.p2_id === "BYE") return avgPoints;
-            const oppId = m.p1_id === player.id ? m.p2_id : m.p1_id;
-            return players.find(p => p.id === oppId)?.points || 0;
-        });
-        const bh = oppPoints.reduce((a, b) => a + b, 0);
-        const bh_c1 = oppPoints.length > 1 ? bh - Math.min(...oppPoints) : bh;
-        let sb = 0;
-        myMatches.forEach(m => {
-            if (m.p2_id === "BYE") { sb += avgPoints; return; }
-            const oppP = players.find(p => p.id === (m.p1_id === player.id ? m.p2_id : m.p1_id))?.points || 0;
-            if ((m.p1_id === player.id && m.result === "1-0") || (m.p2_id === player.id && m.result === "0-1")) sb += oppP;
-            else if (m.result === "0.5-0.5") sb += (oppP * 0.5);
-        });
-        return { ...player, bh, bh_c1, sb, winCount: player.win_count || 0 };
-    });
-
-    return baseStats.map(player => {
-        const myMatches = matches.filter(m => (m.p1_id === player.id || m.p2_id === player.id) && m.status === 'completed');
-        const bh_sum = myMatches.reduce((acc, m) => {
-            if (m.p2_id === "BYE") return acc + avgPoints;
-            const oppId = m.p1_id === player.id ? m.p2_id : m.p1_id;
-            return acc + (baseStats.find(p => p.id === oppId)?.bh || 0);
-        }, 0);
-        return { ...player, bh_sum };
-    }).sort((a, b) => b.points - a.points || b.bh_c1 - a.bh_c1 || b.sb - a.sb || b.bh_sum - a.bh_sum || b.winCount - a.winCount || a.bNo - b.bNo);
-  }, [players, matches]);
-
-  // AVERAJLARI VERİTABANINA YAZ (İzleyici tarafı sadece çeksin diye)
-  useEffect(() => {
-    if(activeSubTab === 'standings' && calculatedPlayers.length > 0) {
-        const batch = writeBatch(db);
-        calculatedPlayers.forEach(p => {
-            batch.update(doc(db, "players", p.id), { bh_c1: p.bh_c1, sb: p.sb, bh_sum: p.bh_sum });
-        });
-        batch.commit();
-    }
-  }, [activeSubTab, matches]);
+  // Tek kaynak: swiss/standings.js (yönetici ve izleyici aynı hesabı kullanır).
+  // Averajlar artık veritabanına yazılmıyor; her istemci kendi hesaplar.
+  const calculatedPlayers = useMemo(
+    () => computeStandings(players, matches, { maxRounds: Number(selectedT?.maxRounds || 7) }),
+    [players, matches, selectedT?.maxRounds]
+  );
 
   // --- 🛠️ FONKSİYONLAR ---
     const handlePairingRequest = () => {
@@ -128,12 +93,13 @@ const exportMatchesToExcel = () => {
       .sort((a, b) => a.round - b.round || a.tableNumber - b.tableNumber)
       .map((m) => {
         // 🚨 KRİTİK DÜZELTME: Maç bittiyse o turun rengini geçmişin başına ekle
-        const fullColorH1 = m.status === 'completed' ? "W" + (m.p1_colorHistory || "") : (m.p1_colorHistory || "");
-        const fullColorH2 = m.status === 'completed' ? "B" + (m.p2_colorHistory || "") : (m.p2_colorHistory || "");
+        const isByeRow = m.isBye || m.p2_id === "BYE";
+        const fullColorH1 = (m.status === 'completed' && !isByeRow) ? "W" + (m.p1_colorHistory || "") : (m.p1_colorHistory || "");
+        const fullColorH2 = isByeRow ? "-" : (m.status === 'completed' ? "B" + (m.p2_colorHistory || "") : (m.p2_colorHistory || ""));
 
         const row = {
           "TUR": m.round,
-          "MASA": m.tableNumber === 99 ? "BYE" : m.tableNumber,
+          "MASA": (m.isBye || m.p2_id === "BYE") ? "BYE" : m.tableNumber,
           "OYUNCU 1": m.p1,
           "RENK1": fullColorH1, // Artık son maçı da içerir
           "SONUÇ": m.status === 'completed' ? m.result : "Oynanıyor",
@@ -235,7 +201,7 @@ const exportMatchesToExcel = () => {
                             <th className="p-4 border text-slate-400 font-medium">BHs</th>
                             <th className="p-4 border">WIN/P</th>
                             <th className="p-4 border text-slate-400">RENK (DENGESİ)</th>
-                            <th className="p-4 border text-red-400">SİL</th>
+                            <th className="p-4 border text-red-400">ÇEKİL / SİL</th>
                         </tr>
                     </thead>
                     <tbody className="font-bold text-slate-700 text-center uppercase">
@@ -255,7 +221,7 @@ const exportMatchesToExcel = () => {
   </span>
   <span className="ml-1 opacity-40 font-mono">({p.colorHistory || '-'})</span>
 </td>
-                                <td className="p-4 text-center"><button onClick={async()=> {if(confirm('Sil?')) await deleteDoc(doc(db,"players",p.id))}}>
+                                <td className="p-4 text-center"><button title="Çekildi / geri al (çekilen oyuncu eşleştirilmez)" onClick={async()=> { await updateDoc(doc(db,"players",p.id), { withdrawn: !p.withdrawn }); }} className={`mr-2 text-[9px] font-black px-2 py-1 rounded-lg ${p.withdrawn ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-400'}`}>{p.withdrawn ? 'ÇEKİLDİ' : 'ÇEKİL'}</button><button title="Bu turlarda oynamayacak (eşleştirilmez, 0 puan - C.04.2 madde 3.3)" onClick={async()=> { const r = await Swal.fire({ title: `${p.name}: oynamayacağı turlar`, input: 'text', inputValue: (p.absentRounds||[]).join(','), inputPlaceholder: 'örn: 3,4 (boş = yok)', showCancelButton: true, confirmButtonText: 'Kaydet' }); if (r.isConfirmed) { const arr = String(r.value||'').split(/[,\s]+/).map(Number).filter(n => Number.isInteger(n) && n > 0); await updateDoc(doc(db,"players",p.id), { absentRounds: arr }); } }} className={`mr-2 text-[9px] font-black px-2 py-1 rounded-lg ${(p.absentRounds||[]).length ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-400'}`}>{(p.absentRounds||[]).length ? `TUR: ${p.absentRounds.join(',')}` : 'TUR'}</button><button onClick={async()=> {if(confirm('Sil?')) await deleteDoc(doc(db,"players",p.id))}}>
                                 <Trash2 size={18} className="text-red-200 hover:text-red-500 mx-auto"/></button></td>
                             </tr>
                         ))}

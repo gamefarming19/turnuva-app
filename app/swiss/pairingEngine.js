@@ -1,20 +1,23 @@
-// app/lib/swiss/pairingEngine.js
+// app/swiss/pairingEngine.js
 import { loadFideData } from './firestoreAdapter.js';
 import { FideDutchEngine } from './backtracking.js';
 import { FideByeManager } from './byeManager.js';
 import { assignColor } from './colorRules.js';
 import { generateRoundOne } from './roundOnePairing.js';
+import { roundCountAdvice } from './roundAdvice.js';
+import { buildTpnMap, isByeMatch } from './playerState.js';
 import { db } from "@/lib/firebase";
 import { collection, doc, writeBatch, serverTimestamp } from "firebase/firestore";
 import Swal from "sweetalert2";
 
 export const runProfessionalSwiss = async (selectedT) => {
-  let report = [];
+  const report = [];
   const log = (msg) => report.push(msg);
 
   try {
-    const { players, matches } = await loadFideData(selectedT.id);
-    // 🛑 KRİTİK ENGEL: SONUÇLANMAMIŞ MAÇ VAR MI KONTROLÜ (Geri Geldi ✅)
+    const { players: allPlayers, matches } = await loadFideData(selectedT.id);
+
+    // Sonuçlanmamış maç varsa yeni tur kurulmaz
     const pendingMatches = matches.filter(m => m.status === 'pending');
     if (pendingMatches.length > 0) {
       return Swal.fire({
@@ -24,99 +27,129 @@ export const runProfessionalSwiss = async (selectedT) => {
         confirmButtonColor: "#4f46e5"
       });
     }
+
     const round = matches.length > 0 ? Math.max(...matches.map(m => m.round)) + 1 : 1;
     const maxRounds = Number(selectedT.maxRounds || 7);
-    const matchHistory = new Set(matches.map(m => [m.p1_id, m.p2_id].sort().join("-")));
-    const batch = writeBatch(db);
 
-    log(`🚀 <b>${round}. TUR EŞLEŞTİRME PROTOKOLÜ</b>`);
+    // C.04.1 madde 1: tur sayısı önceden bellidir
+    if (round > maxRounds) {
+      return Swal.fire({
+        title: "Turnuva Tamamlandı",
+        text: `Bu turnuva ${maxRounds} tur olarak ayarlı ve tüm turlar eşleştirildi.`,
+        icon: "info",
+        confirmButtonColor: "#4f46e5"
+      });
+    }
 
+    // C.04.2 madde 3.2-3.3: çekilen veya bu turda oynamayacağı bilinen oyuncular eşleştirilmez
+    const players = allPlayers.filter(p => !p.withdrawn && !p.absentRounds.includes(round));
+    if (players.length < 2) {
+      return Swal.fire("Eşleştirme Yapılamaz", "Eşleştirme için en az 2 aktif oyuncu gerekir.", "warning");
+    }
+    const tpn = buildTpnMap(allPlayers);
+
+    log(`🚀 <b>${round}. TUR EŞLEŞTİRME PROTOKOLÜ</b> (${players.length} aktif oyuncu)`);
+
+    // ---------- 1. TUR ----------
     if (round === 1) {
+      // Tur sayısı oyuncu sayısına uygun mu? (Swiss'in amacı az turda sıralamayı netleştirmektir)
+      const advice = roundCountAdvice(players.length, maxRounds);
+      if (advice.level === "block") {
+        return Swal.fire({
+          title: "Tur Sayısı Uygulanamaz",
+          html: `${players.length} oyuncuyla kimse aynı rakiple iki kez oynayamayacağı için en fazla <b>${advice.hardMax}</b> tur oynanabilir. Bu turnuva <b>${maxRounds}</b> tur olarak ayarlı.<br/><br/>Oyuncu ekleyin veya turnuvayı daha az turla yeniden oluşturun.`,
+          icon: "error",
+          confirmButtonColor: "#4f46e5"
+        });
+      }
+      if (advice.level === "warn") {
+        const ok = await Swal.fire({
+          title: "Tur Sayısı Çok Yüksek",
+          html: `${players.length} oyuncu için <b>${maxRounds}</b> tur fazla. Swiss sisteminin amacı az turda sıralamayı netleştirmek ve eşitliği bozmaktır; bu oyuncu sayısı için en fazla <b>${advice.suggestedMax}</b> tur önerilir. Son turlarda eşleştirme imkânsızlaşabilir.`,
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Yine de devam et (Baş Hakem onayı)",
+          cancelButtonText: "Vazgeç",
+          confirmButtonColor: "#4f46e5"
+        });
+        if (!ok.isConfirmed) return;
+      }
       const { value: method } = await Swal.fire({
         title: '1. Tur Kura Yöntemi',
         input: 'select',
-        inputOptions: { 'dutch': 'Dutch', 'alpha': 'Alfabetik', 'random': 'Random' },
+        inputOptions: { 'dutch': 'Dutch (rating sırası, FIDE)', 'alpha': 'Alfabetik', 'random': 'Random' },
         showCancelButton: true
       });
       if (!method) return;
+      const batch = writeBatch(db);
       const r1 = generateRoundOne(players, method, selectedT.id);
       if (r1.bye) {
-          log(`💤 BYE: ${r1.bye.name} (B.No: ${r1.bye.bNo})`);
-          FideByeManager.createByeMatch(batch, selectedT.id, 1, r1.bye);
+        log(`💤 BYE: ${r1.bye.name} (B.No: ${r1.bye.bNo})`);
+        FideByeManager.createByeMatch(batch, selectedT.id, 1, r1.bye);
       }
       r1.matches.forEach(m => batch.set(doc(collection(db, "matches")), { ...m, createdAt: serverTimestamp() }));
       await batch.commit();
       return Swal.fire("Başarılı", "1. Tur Hazır", "success");
     }
 
-    let pool = [...players].sort((a, b) => b.points - a.points || b.rating - a.rating || a.bNo - b.bNo);
-    const totalRequiredMatches = Math.floor(players.length / 2);
-    
-    let byeP = null;
-    if (pool.length % 2 !== 0) {
-      byeP = FideByeManager.selectByePlayer(pool);
-      log(`💤 <b>BYE (Tur Atlatma):</b> ${byeP.name} (B.No: ${byeP.bNo}) - [Alt gruptan, BYE almamış aday]`);
-      pool = pool.filter(p => p.id !== byeP?.id);
-    }
+    // ---------- 2. TURDAN İTİBAREN: FIDE Dutch ----------
+    const matchHistory = new Set(
+      matches.filter(m => !isByeMatch(m)).map(m => [m.p1_id, m.p2_id].sort().join("-"))
+    );
 
-    const engine = new FideDutchEngine(matchHistory, round, maxRounds);
-    const pointGroups = [...new Set(pool.map(p => p.points))].sort((a, b) => b - a);
-    
-    let finalPairings = [];
-    let floaterDown = [];
+    let engine = new FideDutchEngine(matchHistory, round, maxRounds, { tpn });
+    let res = engine.pairRound(players);
 
-    for (const pts of pointGroups) {
-      log(`-------------------------------------------`);
-      log(`📂 <b>PUAN GRUBU: ${pts}</b>`);
+    if (!res.ok) {
+      // C.04.3 madde 1.9.3: tamamlanamazsa karar Baş Hakem'indir. Tekrar eşleşme asla gevşetilmez;
+      // yalnızca (açık onayla) mutlak renk ölçütü [C3] gevşetilebilir.
+      const ask = await Swal.fire({
+        title: "Kurallara Uygun Eşleştirme Bulunamadı",
+        html: `<div style="text-align:left;font-size:13px">${res.reason}<br><br>
+               Karar Baş Hakem'indir (C.04.3 madde 1.9.3). Bu tur için <b>mutlak renk kuralını [C3]</b>
+               gevşeterek yeniden denemek ister misiniz? (Tekrar eşleşme hiçbir durumda yapılmaz.)</div>`,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Renk kuralını gevşet ve dene",
+        cancelButtonText: "Vazgeç",
+        confirmButtonColor: "#4f46e5"
+      });
+      if (!ask.isConfirmed) return;
 
-      const members = pool.filter(p => p.points === pts);
-      const groupPlayers = [...floaterDown, ...members];
-      
-      const { pairings, unpaired } = engine.generateGroupPairings(groupPlayers, floaterDown);
-      
-      engine.logs.forEach(l => log(l));
-      engine.logs = []; 
-
-      finalPairings.push(...pairings);
-      floaterDown = unpaired;
-
-      if (floaterDown.length > 0) {
-          log(`   📤 <b>Aşağı Kaydırılanlar:</b> [${floaterDown.map(f => f.name).join(', ')}]`);
+      engine = new FideDutchEngine(matchHistory, round, maxRounds, { tpn, relaxColour: true });
+      res = engine.pairRound(players);
+      if (!res.ok) {
+        return Swal.fire({
+          title: "Eşleştirme Yapılamadı",
+          html: `<div style="text-align:left;font-size:13px">${res.reason}<br><br>
+                 Tekrar eşleşme olmadan bu tur kurulamıyor. Oyuncu durumlarını (çekilen/gelmeyen) kontrol edin
+                 veya Baş Hakem olarak eşleştirmeyi elle belirleyin.</div>`,
+          icon: "error"
+        });
       }
+      log(`⚖️ <b>Baş Hakem kararı:</b> mutlak renk kuralı [C3] bu tur için gevşetildi.`);
     }
 
-    if (floaterDown.length >= 2) {
-        log(`-------------------------------------------`);
-        log(`🛠️ <b>KALINTI KONTROLÜ (C.13):</b> Eşleşmeyen oyuncular bağlanıyor.`);
-        const residual = engine.generateGroupPairings(floaterDown, []);
-        finalPairings.push(...residual.pairings);
-        floaterDown = residual.unpaired;
+    engine.logs.forEach(l => log(l));
+
+    const batch = writeBatch(db);
+    if (res.bye) {
+      log(`💤 <b>BYE (PAB):</b> ${res.bye.name} (B.No: ${res.bye.bNo}, ${res.bye.points} puan)`);
+      FideByeManager.createByeMatch(batch, selectedT.id, round, res.bye);
     }
 
-    if (finalPairings.length < totalRequiredMatches) {
-        log(`🆘 <b>KRİTİK:</b> PDF kuralları kilitlendi! Kalan ${floaterDown.length} kişi rating sırasına göre eşleşti.`);
-        const pairedIds = new Set([...finalPairings.flatMap(p => [p.p1.id, p.p2.id])]);
-        const leftovers = pool.filter(p => !pairedIds.has(p.id));
-        while (leftovers.length >= 2) {
-            const p1 = leftovers.shift(); const p2 = leftovers.shift();
-            finalPairings.push({ p1, p2 });
-            log(`   🔗 <b>Zorunlu Bağlantı:</b> ${p1.name} ⚡ ${p2.name}`);
-        }
-    }
-
-    if (byeP) FideByeManager.createByeMatch(batch, selectedT.id, round, byeP);
-    let table = 1;
-    for (const pair of finalPairings) {
-      const colors = assignColor(pair.p1, pair.p2, round);
+    const boards = engine.sortBoards(res.pairs);
+    boards.forEach((pair, i) => {
+      const colors = assignColor(pair.p1, pair.p2, round, { tpn });
       const white = colors === "WB" ? pair.p1 : pair.p2;
       const black = colors === "WB" ? pair.p2 : pair.p1;
       batch.set(doc(collection(db, "matches")), {
-        tournamentId: selectedT.id, round, tableNumber: table++, status: "pending",
+        tournamentId: selectedT.id, round, tableNumber: i + 1, status: "pending",
         p1: white.name, p1_id: white.id, p1_bNo: white.bNo, p1_colorHistory: white.colorHistory,
         p2: black.name, p2_id: black.id, p2_bNo: black.bNo, p2_colorHistory: black.colorHistory,
         createdAt: serverTimestamp()
       });
-    }
+    });
 
     await batch.commit();
 
