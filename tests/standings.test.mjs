@@ -117,5 +117,25 @@ test("Turnuva başlamadan (tamamlanmış maç yok) liste B.NO sırasıyla gelir"
   assert.deepEqual(computeStandings(players, [], { rules: "fide" }).map((r) => r.bNo), [1, 2, 3]);
 });
 
+// Gerçek Swiss-Manager (TAZOF, "counted as a game against a virtual opponent") ile karşılaştırılmış gerçek turnuva verisi: 17 sporcu, 3 tur (her turda 1 bay).
+// Maç: [tur, p1 B.NO, p2 B.NO (null = bay), sonuç]. Beklenen: B.NO -> [puan, BH-1, SB, BHBH]
+const SM_MATCHES = [[1, 1, 9, "1-0"], [1, 10, 2, "0-1"], [1, 3, 11, "1-0"], [1, 12, 4, "0.5-0.5"], [1, 5, 13, "1-0"], [1, 14, 6, "0-1"], [1, 7, 15, "1-0"], [1, 16, 8, "0.5-0.5"], [1, 17, null, "1-0"], [2, 6, 1, "1-0"], [2, 2, 5, "0-1"], [2, 17, 3, "1-0"], [2, 4, 7, "0.5-0.5"], [2, 8, 12, "1-0"], [2, 9, 16, "0-1"], [2, 13, 10, "1-0"], [2, 11, 14, "0.5-0.5"], [2, 15, null, "1-0"], [3, 5, 17, "1-0"], [3, 16, 6, "0-1"], [3, 7, 8, "1-0"], [3, 1, 4, "0.5-0.5"], [3, 15, 2, "1-0"], [3, 3, 13, "0-1"], [3, 12, 11, "1-0"], [3, 14, 9, "0.5-0.5"], [3, 10, null, "1-0"]];
+const SM_AFTER_2 = {"5": [2.0, 1.0, 2.0, 4.0], "6": [2.0, 1.0, 1.5, 4.5], "17": [2.0, 1.0, 1.5, 3.0], "8": [1.5, 1.5, 1.25, 4.0], "16": [1.5, 1.5, 0.75, 4.5], "7": [1.5, 1.0, 1.0, 4.5], "1": [1.0, 2.0, 0.0, 4.0], "2": [1.0, 2.0, 0.0, 4.0], "13": [1.0, 2.0, 0.0, 4.0], "4": [1.0, 1.5, 1.0, 4.0], "3": [1.0, 1.5, 0.5, 3.5], "15": [1.0, 1.5, 0.0, 2.5], "14": [0.5, 2.0, 0.25, 3.0], "12": [0.5, 1.5, 0.5, 4.0], "11": [0.5, 1.0, 0.25, 4.5], "9": [0.0, 1.5, 0.0, 3.5], "10": [0.0, 1.0, 0.0, 4.0]};
+const SM_AFTER_3 = {"5": [3.0, 3.5, 4.5, 15.0], "6": [3.0, 3.0, 4.0, 14.0], "7": [2.5, 3.0, 3.75, 16.0], "17": [2.0, 4.0, 2.0, 10.0], "13": [2.0, 4.0, 1.5, 13.0], "15": [2.0, 3.5, 1.5, 11.0], "1": [1.5, 4.5, 1.25, 13.5], "16": [1.5, 4.5, 1.25, 13.5], "4": [1.5, 4.0, 2.75, 13.0], "8": [1.5, 4.0, 2.25, 13.0], "12": [1.5, 3.0, 1.25, 14.5], "2": [1.0, 4.5, 0.5, 14.0], "3": [1.0, 3.5, 0.5, 13.5], "14": [1.0, 3.5, 0.5, 11.5], "10": [1.0, 3.0, 0.0, 11.0], "9": [0.5, 3.0, 0.5, 14.0], "11": [0.5, 2.5, 0.5, 11.5]};
+
+const smPlayers = Array.from({ length: 17 }, (_, i) => ({ id: i + 1, name: `P${i + 1}`, bNo: i + 1 }));
+const smMatches = (maxRound) => SM_MATCHES.filter(([r]) => r <= maxRound).map(([r, a, b, res]) =>
+  b === null ? BYE(r, a) : M(r, a, b, res));
+const compareWithSwissManager = (maxRound, expected) => {
+  const rows = computeStandings(smPlayers, smMatches(maxRound));
+  for (const [bNo, [pts, bh1, sb, bhbh]] of Object.entries(expected)) {
+    const r = rows.find((x) => x.bNo === Number(bNo));
+    assert.deepEqual([r.points, r.bh_c1, r.sb, r.bh_sum], [pts, bh1, sb, bhbh], `B.NO ${bNo}`);
+  }
+};
+
+test("Gerçek Swiss-Manager (2 tur sonrası): puan, BH-1, SB ve BHBH 17 sporcuda birebir aynı", () => compareWithSwissManager(2, SM_AFTER_2));
+test("Gerçek Swiss-Manager (3 tur sonrası): puan, BH-1, SB ve BHBH 17 sporcuda birebir aynı", () => compareWithSwissManager(3, SM_AFTER_3));
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${n} test geçti`);

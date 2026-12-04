@@ -207,9 +207,13 @@ const computeStandingsTazof = (players, matches, options = {}) => {
   });
 
   const byId = new Map(rows.map((r) => [r.id, r]));
+  // BHBH'de RAKİBİN Buchholz'u toplanırken rakibin bay turu, Swiss-Manager'da "bay öncesi puan + ½ × oynanan tur"
+  // olarak sayılıyor (kendi BH-1/SB hesabındaki "+ ½ × kalan tur" değil): fark bay turu başına ½ × bay turunun numarası.
+  // (Gerçek Swiss-Manager çıktısıyla 2 ve 3 tur sonrası 17 sporcuda doğrulandı; bkz. tests/standings.test.mjs)
+  const bhForBhbh = (o) => (o?.bh || 0) + 0.5 * sum((o?.contribs || []).filter((c) => c.kind === 'bye').map((c) => c.round));
   rows.forEach((r) => {
     r.bh_sum = isBerger ? 0 : sum(r.contribs.map((c) => {
-      if (c.kind === 'played' || c.kind === 'forfeitWin' || c.kind === 'forfeitLoss') return byId.get(c.opp)?.bh || 0;
+      if (c.kind === 'played' || c.kind === 'forfeitWin' || c.kind === 'forfeitLoss') return bhForBhbh(byId.get(c.opp));
       if (c.kind === 'bye') return 0.5 * R;
       return 0;                                                  // turda yok
     }));
