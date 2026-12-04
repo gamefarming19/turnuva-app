@@ -1,7 +1,7 @@
 "use client";
 import { useState, useMemo } from "react";
 import { db } from "@/lib/firebase";
-import { collection, addDoc, doc, writeBatch, deleteDoc, query, where, getDocs } from "firebase/firestore";
+import { collection, addDoc, doc, writeBatch, deleteDoc, query, where, getDocs, limit } from "firebase/firestore";
 import {
   FileSpreadsheet, Clipboard, Trash2, School, MapPin, Edit2, Database,
   Fingerprint, Tag, Layers, X, UserPlus, Repeat, RotateCcw
@@ -31,7 +31,9 @@ const OTHER_FIELDS = [
   ["level", "Kademe"], ["city", "İl"], ["district", "İlçe"],
 ];
 
-export default function PlayerRegistration({ selectedT, players, setEditingPlayer, isDemo, playersCount }) {
+const LOCK_MSG = "Eşleştirme yapıldığı için oyuncu eklenemez veya silinemez. Gerekirse önce Eşleştirme sekmesinden turnuvayı sıfırlayın.";
+
+export default function PlayerRegistration({ selectedT, players, setEditingPlayer, isDemo, playersCount, hasPairings = false }) {
   const [pForm, setPForm] = useState({ name: "", school: "", tc: "", category: "", level: "", city: "", district: "" });
 
   // Sihirbaz durumu
@@ -79,8 +81,30 @@ export default function PlayerRegistration({ selectedT, players, setEditingPlaye
 
   const lastBatch = useMemo(() => latestImportBatch(players), [players]);
 
+  // Eşleştirme yapıldıysa oyuncu eklenemez/silinemez. Ekrandaki durum gecikmiş olabilir,
+  // bu yüzden işlemden hemen önce veritabanından da kontrol edilir.
+  const blockIfPairings = async () => {
+    let exists = hasPairings;
+    if (!exists) {
+      const snap = await getDocs(query(collection(db, "matches"), where("tournamentId", "==", selectedT.id), limit(1)));
+      exists = !snap.empty;
+    }
+    if (exists) Swal.fire("Eşleştirme yapıldı", LOCK_MSG, "warning");
+    return exists;
+  };
+
+  const deletePlayer = async (pl) => {
+    if (await blockIfPairings()) return;
+    const ok = await Swal.fire({
+      title: "Oyuncu silinsin mi?", text: pl.name, icon: "warning",
+      showCancelButton: true, confirmButtonColor: "#ef4444", confirmButtonText: "Sil", cancelButtonText: "Vazgeç"
+    });
+    if (ok.isConfirmed) await deleteDoc(doc(db, "players", pl.id));
+  };
+
   // ---------- Kayıt masası ----------
   const addPlayer = async () => {
+    if (await blockIfPairings()) return;
     if (isDemo && players.length >= 12) {
       return Swal.fire("Demo Sınırı", "Deneme sürümünde en fazla 12 oyuncu ekleyebilirsiniz.", "warning");
     }
@@ -115,6 +139,10 @@ export default function PlayerRegistration({ selectedT, players, setEditingPlaye
   };
 
   const handleFileSelect = (e) => {
+    if (hasPairings) {
+      e.target.value = "";
+      return Swal.fire("Eşleştirme yapıldı", LOCK_MSG, "warning");
+    }
     if (isDemo) {
       e.target.value = "";
       return Swal.fire("PRO Özellik", "Excel ile toplu yükleme sadece PRO lisans sahiplerine açıktır.", "warning");
@@ -143,6 +171,7 @@ export default function PlayerRegistration({ selectedT, players, setEditingPlaye
   };
 
   const openPaste = () => {
+    if (hasPairings) return Swal.fire("Eşleştirme yapıldı", LOCK_MSG, "warning");
     if (isDemo) {
       return Swal.fire("PRO Özellik", "Toplu yükleme sadece PRO lisans sahiplerine açıktır.", "warning");
     }
@@ -177,6 +206,7 @@ export default function PlayerRegistration({ selectedT, players, setEditingPlaye
 
   const finalizeImport = async () => {
     if (!canImport) return;
+    if (await blockIfPairings()) return;
     const importBatchId = `imp_${Date.now()}`;
     const { docs, skipped } = planImport(evaluated, players, { importBatchId, tournamentId: selectedT.id });
     if (!docs.length) return;
@@ -240,6 +270,7 @@ export default function PlayerRegistration({ selectedT, players, setEditingPlaye
   };
 
   const clearTournamentData = async () => {
+    if (await blockIfPairings()) return;
     const confirm = await Swal.fire({ title: 'DİKKAT!', text: 'Tüm liste ve maçlar silinecek!', icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444' });
     if (confirm.isConfirmed) {
       const pSnap = await getDocs(query(collection(db, "players"), where("tournamentId", "==", selectedT.id)));
@@ -407,6 +438,12 @@ export default function PlayerRegistration({ selectedT, players, setEditingPlaye
       <div className="col-span-12 lg:col-span-5 space-y-6">
         <div className="bg-white p-10 rounded-[4rem] shadow-xl border border-slate-100 text-left">
           <h4 className="font-black text-slate-800 text-xl uppercase mb-8 border-l-4 border-indigo-600 pl-4 italic">Kayıt Masası</h4>
+          {hasPairings ? (
+            <div className="p-6 bg-amber-50 border border-amber-100 rounded-[2rem]">
+              <p className="font-black text-amber-700 text-sm uppercase tracking-widest mb-2">Liste kilitli</p>
+              <p className="text-xs text-amber-700/80 leading-relaxed">Eşleştirme yapıldığı için oyuncu eklenemez veya silinemez. Gerekirse önce Eşleştirme sekmesinden turnuvayı sıfırlayın; eşleştirme kalmayınca kayıt yeniden açılır.</p>
+            </div>
+          ) : (
           <div className="space-y-4">
             <div className="flex gap-2">
                 <UserPlus size={16} className="text-indigo-600 mt-4" />
@@ -432,14 +469,15 @@ export default function PlayerRegistration({ selectedT, players, setEditingPlaye
                 <Clipboard size={18}/> EXCEL&apos;DEN YAPIŞTIR
             </button>
           </div>
+          )}
         </div>
       </div>
 
       {/* SAĞ PANEL: LİSTE */}
       <div className="col-span-12 lg:col-span-7 bg-white p-10 rounded-[4rem] shadow-sm border max-h-[800px] overflow-auto border-slate-100 relative group">
-        <button onClick={clearTournamentData} className="absolute top-8 right-10 p-3 bg-red-50 text-red-500 rounded-2xl hover:bg-red-500 hover:text-white transition-all shadow-md z-10"><Trash2 size={24}/></button>
+        {!hasPairings && <button onClick={clearTournamentData} className="absolute top-8 right-10 p-3 bg-red-50 text-red-500 rounded-2xl hover:bg-red-500 hover:text-white transition-all shadow-md z-10"><Trash2 size={24}/></button>}
         <h4 className="font-black text-xl text-slate-800 mb-4 flex justify-between uppercase opacity-40 italic tracking-widest pr-20">Mevcut Liste <span>{players.length} Oyuncu</span></h4>
-        {lastBatch && (
+        {lastBatch && !hasPairings && (
           <button onClick={undoLastImport} className="mb-6 flex items-center gap-2 px-4 py-2 bg-amber-50 text-amber-700 rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-amber-100 transition-all">
             <RotateCcw size={14}/> Son aktarımı geri al ({lastBatch.count})
           </button>
@@ -459,7 +497,7 @@ export default function PlayerRegistration({ selectedT, players, setEditingPlaye
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => setEditingPlayer(p)} className="p-3 text-indigo-300 hover:text-indigo-600 transition-all opacity-0 group-hover/item:opacity-100"><Edit2 size={20}/></button>
-                <button onClick={async()=> {if(confirm('Sil?')) await deleteDoc(doc(db,"players",p.id))}} className="p-3 text-red-200 hover:text-red-500 transition-all opacity-0 group-hover/item:opacity-100"><Trash2 size={20}/></button>
+                {!hasPairings && <button onClick={() => deletePlayer(p)} className="p-3 text-red-200 hover:text-red-500 transition-all opacity-0 group-hover/item:opacity-100"><Trash2 size={20}/></button>}
               </div>
             </div>
           ))}

@@ -3,13 +3,13 @@ import { useState, useEffect, useMemo } from "react";
 import { db, auth } from "@/lib/firebase";
 import { 
   collection, onSnapshot, query, where, doc, 
-  writeBatch, deleteDoc, updateDoc, increment, getDocs 
+  writeBatch, updateDoc, increment, getDocs 
 } from "firebase/firestore";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import Sidebar from "../components/Sidebar";
 import { 
-  Plus, X, ChevronLeft, Info, Trash2, Check, ListOrdered, 
+  Plus, X, ChevronLeft, Info, Check, ListOrdered, 
   Swords, UserPlus, Edit2, RotateCcw, RefreshCw, Trophy, Eye, MapPin, School, Lock 
 } from "lucide-react";
 import PlayerRegistration from "./PlayerRegistration";
@@ -301,8 +301,7 @@ const exportMatchesToExcel = () => {
   </span>
   <span className="ml-1 opacity-40 font-mono">({p.colorHistory || '-'})</span>
 </td>
-                                <td className="p-4 text-center"><button title="Çekildi / geri al (çekilen oyuncu eşleştirilmez)" onClick={async()=> { await updateDoc(doc(db,"players",p.id), { withdrawn: !p.withdrawn }); }} className={`mr-2 text-[9px] font-black px-2 py-1 rounded-lg ${p.withdrawn ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-400'}`}>{p.withdrawn ? 'ÇEKİLDİ' : 'ÇEKİL'}</button><button title="Bu turlarda oynamayacak (eşleştirilmez, 0 puan - C.04.2 madde 3.3)" onClick={async()=> { const r = await Swal.fire({ title: `${p.name}: oynamayacağı turlar`, input: 'text', inputValue: (p.absentRounds||[]).join(','), inputPlaceholder: 'örn: 3,4 (boş = yok)', showCancelButton: true, confirmButtonText: 'Kaydet' }); if (r.isConfirmed) { const arr = String(r.value||'').split(/[,\s]+/).map(Number).filter(n => Number.isInteger(n) && n > 0); await updateDoc(doc(db,"players",p.id), { absentRounds: arr }); } }} className={`mr-2 text-[9px] font-black px-2 py-1 rounded-lg ${(p.absentRounds||[]).length ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-400'}`}>{(p.absentRounds||[]).length ? `TUR: ${p.absentRounds.join(',')}` : 'TUR'}</button><button onClick={async()=> {if(confirm('Sil?')) await deleteDoc(doc(db,"players",p.id))}}>
-                                <Trash2 size={18} className="text-red-200 hover:text-red-500 mx-auto"/></button></td>
+                                <td className="p-4 text-center"><button title="Çekildi / geri al (çekilen oyuncu eşleştirilmez)" onClick={async()=> { await updateDoc(doc(db,"players",p.id), { withdrawn: !p.withdrawn }); }} className={`mr-2 text-[9px] font-black px-2 py-1 rounded-lg ${p.withdrawn ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-400'}`}>{p.withdrawn ? 'ÇEKİLDİ' : 'ÇEKİL'}</button><button title="Bu turlarda oynamayacak (eşleştirilmez, 0 puan - C.04.2 madde 3.3)" onClick={async()=> { const r = await Swal.fire({ title: `${p.name}: oynamayacağı turlar`, input: 'text', inputValue: (p.absentRounds||[]).join(','), inputPlaceholder: 'örn: 3,4 (boş = yok)', showCancelButton: true, confirmButtonText: 'Kaydet' }); if (r.isConfirmed) { const arr = String(r.value||'').split(/[,\s]+/).map(Number).filter(n => Number.isInteger(n) && n > 0); await updateDoc(doc(db,"players",p.id), { absentRounds: arr }); } }} className={`mr-2 text-[9px] font-black px-2 py-1 rounded-lg ${(p.absentRounds||[]).length ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-400'}`}>{(p.absentRounds||[]).length ? `TUR: ${p.absentRounds.join(',')}` : 'TUR'}</button></td>
                             </tr>
                         ))}
                     </tbody>
@@ -321,6 +320,7 @@ const exportMatchesToExcel = () => {
         setEditingPlayer={setEditingPlayer} 
         isDemo={isDemo} // 👈 Bunu ekle
         playersCount={players.length} // 👈 12 sınırını kontrol etmesi için bunu ekle
+        hasPairings={matches.length > 0} // eşleştirme varsa oyuncu eklenemez/silinemez
     />
 )}
 
