@@ -108,5 +108,14 @@ test("Sistem seçimi: varsayılan İsviçre (otomatik Döner yok), yalnızca aç
   assert.equal(resolveSystem({ system: "swiss" }, 6), "swiss");
 });
 
+test("Turnuva başlamadan (tamamlanmış maç yok) liste B.NO sırasıyla gelir", () => {
+  const players = [
+    { id: "z", name: "ZEYNEP", bNo: 3 }, { id: "a", name: "AHMET", bNo: 2 }, { id: "m", name: "MERT", bNo: 1 },
+  ];
+  assert.deepEqual(computeStandings(players, []).map((r) => r.bNo), [1, 2, 3]);
+  assert.deepEqual(computeStandings(players, [{ round: 1, p1_id: "z", p2_id: "a", status: "pending" }]).map((r) => r.bNo), [1, 2, 3]);
+  assert.deepEqual(computeStandings(players, [], { rules: "fide" }).map((r) => r.bNo), [1, 2, 3]);
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${n} test geçti`);

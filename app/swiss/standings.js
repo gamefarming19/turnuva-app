@@ -299,5 +299,13 @@ export const findDrawGroups = (rows) => {
   return groups;
 };
 
-export const computeStandings = (players, matches, options = {}) =>
-  options.rules === 'fide' ? computeStandingsFide(players, matches, options) : computeStandingsTazof(players, matches, options);
+export const computeStandings = (players, matches, options = {}) => {
+  const rows = options.rules === 'fide'
+    ? computeStandingsFide(players, matches, options)
+    : computeStandingsTazof(players, matches, options);
+  // Henüz tamamlanmış maç yoksa (turnuva başlamadan) liste başlangıç numarasına (B.NO) göre dizilir.
+  if (!(matches || []).some((m) => m.status === 'completed')) {
+    return [...rows].sort((a, b) => (Number(a.bNo) || 0) - (Number(b.bNo) || 0) || nameCmp(a, b));
+  }
+  return rows;
+};
