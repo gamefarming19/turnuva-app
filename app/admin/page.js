@@ -14,6 +14,15 @@ import RefereeManagement from "../components/RefereeManagement";
 import { ArrowRight, Trash2, Globe, Check, ChevronLeft, Mail, Clock, ShieldCheck, Lock, AlertCircle } from "lucide-react";
 import Swal from "sweetalert2";
 
+// Build anında sabitlenir (next.config.mjs). Türkiye saatiyle gün ve saat gösterilir.
+const BUILD_TIME_TEXT = process.env.NEXT_PUBLIC_BUILD_TIME
+  ? new Date(process.env.NEXT_PUBLIC_BUILD_TIME).toLocaleString("tr-TR", {
+      timeZone: "Europe/Istanbul",
+      day: "numeric", month: "long", year: "numeric", weekday: "long",
+      hour: "2-digit", minute: "2-digit",
+    })
+  : "-";
+
 export default function AdminPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -229,6 +238,10 @@ export default function AdminPage() {
             isDemo={isDemo} 
           />
         )}
+
+        <div className="mt-16 pt-6 border-t border-slate-200 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+          Güncelleme tarihi: {BUILD_TIME_TEXT}
+        </div>
       </main>
     </div>
   );
