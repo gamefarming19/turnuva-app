@@ -64,6 +64,28 @@ test("composeName: hazır SOYAD AD sırası ve yazımı değişmez", () => {
   assert.equal(L.composeName({ mode: M.SOYAD_AD, full: "ŞAHİN ÇAĞLA", upper: true }).name, "ŞAHİN ÇAĞLA");
 });
 
+test("composeName: tek sütunda virgül temizlenir (Ad Soyad ve SOYAD AD modları)", () => {
+  const a = L.composeName({ mode: M.AD_SOYAD, full: "Ali Rıza, Yılmaz" });
+  assert.equal(a.name, "YILMAZ ALİ RIZA");
+  assert.equal(a.rawName, "Ali Rıza, Yılmaz"); // özgün yazım önizlemede kalır
+  const b = L.composeName({ mode: M.SOYAD_AD, full: "Yılmaz, Ali Rıza" });
+  assert.equal(b.name, "YILMAZ ALİ RIZA");
+  assert.equal(L.composeName({ mode: M.SOYAD_AD, full: "Yılmaz,Ali," }).name, "YILMAZ ALİ");
+  assert.equal(L.composeName({ mode: M.AD_SOYAD, full: " , ,  " }).name, ""); // yalnız virgül -> boş
+  // ayrı sütunlara dokunulmaz
+  assert.equal(L.composeName({ mode: M.AYRI, first: "Ali", last: "Yılmaz" }).name, "YILMAZ ALİ");
+});
+
+test("evaluateRows: virgül temizlenen satıra not düşer", () => {
+  const aoa = [["Soyadı Adı"], ["Yılmaz, Ali"], ["Çelik Zeynep"]];
+  const { ev } = run(aoa);
+  assert.equal(ev[0].name, "YILMAZ ALİ");
+  assert.ok(ev[0].notes.includes("Virgül temizlendi"));
+  assert.equal(ev[0].status, "uyari");
+  assert.deepEqual(ev[1].notes, []);
+  assert.equal(ev[0].include, true); // uyarı aktarımı engellemez
+});
+
 test("buildManualName: kayıt masası Ad Soyad -> SOYAD AD", () => {
   const r = L.buildManualName("ayşe nur yıldız");
   assert.equal(r.name, "YILDIZ AYŞE NUR");
