@@ -1,11 +1,18 @@
 // app/components/ResultModal.js
 "use client";
+import { useState } from "react";
 import { X } from "lucide-react";
 
 // onSubmit(match, score, winnerName, forfeit)
 //  - Normal sonuç: forfeit verilmez.
 //  - Gelmedi (hükmen): forfeit = true. "0-1" => 1. oyuncu gelmedi, "1-0" => 2. oyuncu gelmedi, "0-0" => ikisi de gelmedi.
-export default function ResultModal({ 
+// Pencere kapanınca ya da maç değişince içerik yeniden kurulur; gelmeyen sporcu bölümü kapalı başlar.
+export default function ResultModal(props) {
+  if (!props.match) return null;
+  return <ResultModalContent key={props.match.id} {...props} />;
+}
+
+function ResultModalContent({ 
   match, 
   customFields, 
   onClose, 
@@ -13,7 +20,7 @@ export default function ResultModal({
   details, 
   setDetails 
 }) {
-  if (!match) return null;
+  const [showForfeit, setShowForfeit] = useState(false);
 
   const isBye = match.p2_id === "BYE";
   const firstName = (name) => String(name || "").split(' ')[0];
@@ -92,9 +99,16 @@ export default function ResultModal({
 
           {!isBye && (
             <div className="pt-6 mt-2 border-t border-white/5 space-y-3">
-              <p className="text-[9px] font-black text-amber-500 uppercase tracking-[0.25em] italic">
-                Gelmeyen Sporcu (Hükmen)
-              </p>
+              <button
+                type="button"
+                aria-expanded={showForfeit}
+                onClick={() => setShowForfeit(v => !v)}
+                className="w-full border border-amber-500/40 text-amber-500 hover:bg-amber-500/10 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest transition-all"
+              >
+                Gelmeyen sporcu girişi {showForfeit ? "▲" : "▼"}
+              </button>
+              {showForfeit && (
+                <>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => onSubmit(match, "0-1", match.p2, true)}
@@ -117,6 +131,8 @@ export default function ResultModal({
               >
                 İKİSİ DE GELMEDİ
               </button>
+                </>
+              )}
             </div>
           )}
 
