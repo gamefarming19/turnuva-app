@@ -81,15 +81,31 @@ export const runProfessionalSwiss = async (selectedT) => {
         showCancelButton: true
       });
       if (!method) return;
+
+      // Renk no. 1: 1. sıradaki oyuncunun (B.NO 1) ilk tur rengi; Rastgele ise kura şimdi çekilir
+      const { value: colourChoice } = await Swal.fire({
+        title: 'Renk no. 1',
+        html: '1. sıradaki oyuncu (B.NO 1) birinci turda hangi renkle oynasın? Diğer masalar buna göre dönüşümlü dağıtılır.',
+        input: 'radio',
+        inputOptions: { random: 'Rastgele', W: 'Beyaz', B: 'Siyah' },
+        inputValue: 'random',
+        showCancelButton: true,
+        confirmButtonText: 'Devam',
+        cancelButtonText: 'Vazgeç',
+        confirmButtonColor: '#4f46e5'
+      });
+      if (!colourChoice) return;
+      const initialColor = colourChoice === 'random' ? (Math.random() < 0.5 ? 'W' : 'B') : colourChoice;
+
       const batch = writeBatch(db);
-      const r1 = generateRoundOne(players, method, selectedT.id);
+      const r1 = generateRoundOne(players, method, selectedT.id, initialColor);
       if (r1.bye) {
         log(`💤 BYE: ${r1.bye.name} (B.No: ${r1.bye.bNo})`);
         FideByeManager.createByeMatch(batch, selectedT.id, 1, r1.bye);
       }
       r1.matches.forEach(m => batch.set(doc(collection(db, "matches")), { ...m, createdAt: serverTimestamp() }));
       await batch.commit();
-      return Swal.fire("Başarılı", "1. Tur Hazır", "success");
+      return Swal.fire("Başarılı", `1. Tur Hazır. Renk no. 1: ${initialColor === 'W' ? 'Beyaz' : 'Siyah'}${colourChoice === 'random' ? ' (rastgele kura sonucu)' : ''}.`, "success");
     }
 
     // ---------- 2. TURDAN İTİBAREN: FIDE Dutch ----------
@@ -97,7 +113,10 @@ export const runProfessionalSwiss = async (selectedT) => {
       matches.filter(m => !isByeMatch(m)).map(m => [m.p1_id, m.p2_id].sort().join("-"))
     );
 
-    let engine = new FideDutchEngine(matchHistory, round, maxRounds, { tpn });
+    // Renk no. 1 (1. turda seçilen başlangıç rengi); eski turnuvalarda kayıt yoksa Beyaz
+    const initialColor = matches.find(m => m.round === 1 && m.initialColor)?.initialColor === 'B' ? 'B' : 'W';
+
+    let engine = new FideDutchEngine(matchHistory, round, maxRounds, { tpn, initialColor });
     let res = engine.pairRound(players);
 
     if (!res.ok) {
@@ -116,7 +135,7 @@ export const runProfessionalSwiss = async (selectedT) => {
       });
       if (!ask.isConfirmed) return;
 
-      engine = new FideDutchEngine(matchHistory, round, maxRounds, { tpn, relaxColour: true });
+      engine = new FideDutchEngine(matchHistory, round, maxRounds, { tpn, initialColor, relaxColour: true });
       res = engine.pairRound(players);
       if (!res.ok) {
         return Swal.fire({
@@ -140,7 +159,7 @@ export const runProfessionalSwiss = async (selectedT) => {
 
     const boards = engine.sortBoards(res.pairs);
     boards.forEach((pair, i) => {
-      const colors = assignColor(pair.p1, pair.p2, round, { tpn });
+      const colors = assignColor(pair.p1, pair.p2, round, { tpn, initialColor });
       const white = colors === "WB" ? pair.p1 : pair.p2;
       const black = colors === "WB" ? pair.p2 : pair.p1;
       batch.set(doc(collection(db, "matches")), {

@@ -1,6 +1,8 @@
 // app/lib/swiss/roundOnePairing.js
 
-export const generateRoundOne = (players, method, tournamentId) => {
+// initialColor: 1. sıradaki oyuncunun (Renk no. 1) rengi, "W" (varsayılan) veya "B"; diğer masalar buna göre dönüşümlü dağıtılır.
+export const generateRoundOne = (players, method, tournamentId, initialColor = "W") => {
+  const initial = initialColor === "B" ? "B" : "W";
   let pool = [...players];
 
   // 1. SEÇENEĞE GÖRE SIRALAMA
@@ -37,15 +39,18 @@ export const generateRoundOne = (players, method, tournamentId) => {
     const tableNumber = i + 1;
     const isOddTable = tableNumber % 2 !== 0;
 
-    // Tek numaralı masalarda S1 beyaz, çiftlerde S2 beyaz (Masaları çaprazlar)
-    const white = isOddTable ? s1[i] : s2[i];
-    const black = isOddTable ? s2[i] : s1[i];
+    // Başlangıç rengi Beyaz ise: tek numaralı masalarda S1 beyaz, çiftlerde S2 beyaz (masaları çaprazlar).
+    // Başlangıç rengi Siyah ise tüm masalar tersine döner.
+    const s1White = isOddTable === (initial === "W");
+    const white = s1White ? s1[i] : s2[i];
+    const black = s1White ? s2[i] : s1[i];
 
     batchData.matches.push({
       tournamentId,
       round: 1,
       tableNumber: tableNumber,
       status: "pending",
+      initialColor: initial, // sonraki turlarda renk dağıtımı (C.04.3 madde 5.2.5) bu değeri okur
       p1: white.name, p1_id: white.id, p1_bNo: white.bNo, p1_colorHistory: "",
       p2: black.name, p2_id: black.id, p2_bNo: black.bNo, p2_colorHistory: ""
     });
