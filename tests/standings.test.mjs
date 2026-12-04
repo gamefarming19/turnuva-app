@@ -149,5 +149,17 @@ test("Gerçek Swiss-Manager (4 tur sonrası): puan, BH-1, SB, BHBH ve WIN 17 spo
   assert.deepEqual(rows.map((r) => r.bNo), [6, 7, 5, 17, 4, 12, 1, 8, 13, 15, 10, 16, 3, 11, 2, 14, 9]); // Swiss-Manager sırası
 });
 
+const SM_MATCHES_5 = [[5, 7, 6, "1-0"], [5, 5, 4, "0-1"], [5, 12, 17, "1-0"], [5, 1, 10, "0.5-0.5"], [5, 15, 8, "1-0"], [5, 11, 13, "0-1"], [5, 3, 16, "1-0"], [5, 14, 2, "0.5-0.5"], [5, 9, null, "1-0"]];
+const SM_AFTER_5 = {"7": [4.5, 13.0, 13.25, 68.5, 4], "6": [4.0, 11.5, 8.5, 66.0, 4], "4": [3.5, 13.5, 9.75, 66.5, 2], "12": [3.5, 9.5, 6.75, 69.0, 3], "5": [3.0, 13.0, 7.0, 67.5, 3], "13": [3.0, 12.0, 5.5, 63.0, 3], "17": [3.0, 11.5, 7.0, 50.0, 3], "15": [3.0, 10.5, 5.0, 58.5, 3], "1": [2.5, 11.5, 5.25, 64.0, 1], "10": [2.5, 8.5, 3.75, 51.0, 2], "3": [2.5, 8.5, 3.25, 64.0, 2], "8": [2.0, 13.0, 5.5, 65.0, 1], "9": [2.0, 8.0, 3.0, 48.5, 1], "16": [1.5, 12.0, 2.5, 62.5, 1], "2": [1.5, 11.0, 2.75, 59.0, 1], "11": [1.5, 10.5, 1.75, 45.5, 1], "14": [1.5, 9.0, 2.0, 60.0, 0]};
+test("Gerçek Swiss-Manager (5 tur sonrası, final): puan, BH-1, SB, BHBH, WIN ve sıralama birebir aynı", () => {
+  const all = [...SM_MATCHES, ...SM_MATCHES_4, ...SM_MATCHES_5].map(([r, a, b, res]) => (b === null ? BYE(r, a) : M(r, a, b, res)));
+  const rows = computeStandings(smPlayers, all);
+  for (const [bNo, [pts, bh1, sb, bhbh, win]] of Object.entries(SM_AFTER_5)) {
+    const r = rows.find((x) => x.bNo === Number(bNo));
+    assert.deepEqual([r.points, r.bh_c1, r.sb, r.bh_sum, r.winCount], [pts, bh1, sb, bhbh, win], `B.NO ${bNo}`);
+  }
+  assert.deepEqual(rows.map((r) => r.bNo), [7, 6, 4, 12, 5, 13, 17, 15, 1, 10, 3, 8, 9, 16, 2, 11, 14]);
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${n} test geçti`);
