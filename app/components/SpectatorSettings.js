@@ -98,8 +98,8 @@ export default function SpectatorSettings({ selectedT, matches = [] }) {
                 { id: 'rank', label: 'SIRA' }, { id: 'bNo', label: 'B.NO' },
                 { id: 'name', label: 'AD SOYAD' }, { id: 'school', label: 'KURUM' },
                 { id: 'city', label: 'İL' }, { id: 'district', label: 'İLÇE' },
-                { id: 'points', label: 'PUAN' }, { id: 'bh', label: 'BH' },
-                { id: 'sb', label: 'SB' }, { id: 'bhs', label: 'BHs' },
+                { id: 'points', label: 'PUAN' }, { id: 'bh', label: 'BH-1' },
+                { id: 'sb', label: 'SB' }, { id: 'bhs', label: 'BHBH' }, { id: 'de', label: 'DE' },
                 { id: 'winp', label: 'WIN' }
             ].map(col => {
                 const isActive = liveSettings.visibleColumns?.includes(col.id);

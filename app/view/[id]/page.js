@@ -5,7 +5,7 @@ import { collection, onSnapshot, query, where, doc, getDocs, getDoc } from "fire
 import { useParams, useSearchParams } from "next/navigation";
 import { Search, ListOrdered, Swords, X, Hash, EyeOff, ChevronLeft, Activity, Lock } from "lucide-react";
 import Link from "next/link";
-import { computeStandings } from "../../swiss/standings";
+import { computeStandings, resolveSystem } from "../../swiss/standings";
 
 export default function SpectatorPageWrapper() {
   return (
@@ -87,11 +87,12 @@ function MobileSpectatorView() {
   // 🧠 SIRALAMA MOTORU (Sadece Görünen Maçlarla)
   // Yönetici ekranı ile aynı hesap (swiss/standings.js): aynı puan, BH-C1, SB, BHs ve WIN.
   const standings = useMemo(() => {
-    const list = computeStandings(players, visibleMatches, { maxRounds: Number(tournament?.maxRounds || 7) });
+    const list = computeStandings(players, visibleMatches, { maxRounds: Number(tournament?.maxRounds || 7), system: resolveSystem(tournament, players.length) });
     return list.filter(p => p.name.includes(search.toUpperCase()));
   }, [players, visibleMatches, search, tournament]);
 
   const visibleCols = tournament?.spectatorSettings?.visibleColumns || ["rank", "bNo", "name", "points"];
+  const isBerger = resolveSystem(tournament, players.length) === 'berger';
 
   if (notFound) return <div className="min-h-screen bg-[#0f172a] flex items-center justify-center text-white font-black">TURNUVA BULUNAMADI</div>;
   if (!tournament) return null;
@@ -145,9 +146,10 @@ function MobileSpectatorView() {
                       {visibleCols.includes('bNo') && <th className="p-4">B.NO</th>}
                       {visibleCols.includes('name') && <th className="p-4 text-left">AD SOYAD</th>}
                       {visibleCols.includes('points') && <th className="p-4 bg-indigo-900/30 text-indigo-400">PUAN</th>}
-                      {visibleCols.includes('bh') && <th className="p-4 italic">BH:C1</th>}
+                      {visibleCols.includes('bh') && <th className="p-4 italic">BH-1</th>}
                       {visibleCols.includes('sb') && <th className="p-4 italic">SB</th>}
-                      {visibleCols.includes('bhs') && <th className="p-4 border-l border-white/5">BHs</th>}
+                      {visibleCols.includes('bhs') && <th className="p-4 border-l border-white/5">BHBH</th>}
+                      {visibleCols.includes('de') && <th className="p-4 italic">DE</th>}
                       {visibleCols.includes('winp') && <th className="p-4 italic">WIN</th>}
                       {visibleCols.includes('school') && <th className="p-4 text-left border-l border-white/5">KURUM</th>}
                       {visibleCols.includes('city') && <th className="p-4 border-l border-white/5">İL</th>}
@@ -161,9 +163,10 @@ function MobileSpectatorView() {
                         {visibleCols.includes('bNo') && <td className="p-4 opacity-40">{p.bNo}</td>}
                         {visibleCols.includes('name') && <td className="p-4 text-left uppercase text-white truncate max-w-[140px]">{p.name}</td>}
                         {visibleCols.includes('points') && <td className="p-4 text-indigo-400 text-base font-black bg-indigo-400/5">{p.currentPoints}</td>}
-                        {visibleCols.includes('bh') && <td className="p-4 opacity-30">{(p.bh_c1 || 0).toFixed(1)}</td>}
+                        {visibleCols.includes('bh') && <td className="p-4 opacity-30">{isBerger ? '-' : (p.bh_c1 || 0).toFixed(1)}</td>}
                         {visibleCols.includes('sb') && <td className="p-4 opacity-30">{(p.sb || 0).toFixed(1)}</td>}
-                        {visibleCols.includes('bhs') && <td className="p-4 opacity-30">{(p.bh_sum || 0).toFixed(1)}</td>}
+                        {visibleCols.includes('bhs') && <td className="p-4 opacity-30">{isBerger ? '-' : (p.bh_sum || 0).toFixed(1)}</td>}
+                        {visibleCols.includes('de') && <td className="p-4 opacity-30">{p.de == null ? '-' : p.de.toFixed(1)}</td>}
                         {visibleCols.includes('winp') && <td className="p-4 opacity-30">{p.wins || 0}</td>}
                          {visibleCols.includes('school') && <td className="p-4 text-left opacity-30 text-[9px] uppercase truncate max-w-[100px]">{p.school || '-'}</td> }
                          {visibleCols.includes('city') && <td className="p-4 opacity-30 text-[9px] uppercase">{p.city || '-'}</td>}

@@ -1,6 +1,6 @@
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { recomputePlayerState } from "./playerState.js";
+import { recomputePlayerState, isByeMatch, isForfeitMatch } from "./playerState.js";
 
 export const loadFideData = async (tournamentId) => {
   const [pSnap, mSnap] = await Promise.all([
@@ -27,12 +27,15 @@ export const loadFideData = async (tournamentId) => {
       blackCount: st.blackCount,
       colorHistory: st.colorHistory,
       receivedBye: st.receivedBye,
+      unplayedFullPoint: st.unplayedFullPoint,
       floats: st.floats,
       // C.04.2 madde 3.2-3.3: çekilen veya o turda oynamayacağı bilinen oyuncu eşleştirilmez
       withdrawn: Boolean(data.withdrawn),
+      withdrawnRound: data.withdrawnRound ? Number(data.withdrawnRound) : null,
       absentRounds: Array.isArray(data.absentRounds) ? data.absentRounds.map(Number) : [],
+      // C.04.2 madde 3.5: oynanmamış (hükmen) maçtaki iki oyuncu ileride tekrar eşleşebilir
       opponents: matches
-        .filter(m => (m.p1_id === data.id || m.p2_id === data.id) && m.p2_id !== "BYE" && m.status === 'completed')
+        .filter(m => (m.p1_id === data.id || m.p2_id === data.id) && !isByeMatch(m) && !isForfeitMatch(m) && m.status === 'completed')
         .map(m => m.p1_id === data.id ? m.p2_id : m.p1_id)
     };
   });

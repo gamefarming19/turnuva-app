@@ -16,7 +16,7 @@ import PlayerRegistration from "./PlayerRegistration";
 import TournamentPairings from "./TournamentPairings";
 import SpectatorSettings from "./SpectatorSettings";
 import { runProfessionalSwiss } from "../swiss/pairingEngine";
-import { computeStandings } from "../swiss/standings";
+import { computeStandings, resolveSystem, findDrawGroups } from "../swiss/standings";
 import Swal from "sweetalert2";
 import * as XLSX from "xlsx";
 
@@ -42,10 +42,48 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
   // 2. SIRALAMA VE AVERAJ MOTORU
   // Tek kaynak: swiss/standings.js (yönetici ve izleyici aynı hesabı kullanır).
   // Averajlar artık veritabanına yazılmıyor; her istemci kendi hesaplar.
+  const roundsLimit = Number(selectedT?.maxRounds || 7);
+  const standingsSystem = useMemo(() => resolveSystem(selectedT, players.length), [selectedT, players.length]);
   const calculatedPlayers = useMemo(
-    () => computeStandings(players, matches, { maxRounds: Number(selectedT?.maxRounds || 7) }),
-    [players, matches, selectedT?.maxRounds]
+    () => computeStandings(players, matches, { maxRounds: roundsLimit, system: standingsSystem }),
+    [players, matches, roundsLimit, standingsSystem]
   );
+  // Eşleştirme motoru her zaman İsviçre sırasını görür (Döner eşleştirme henüz yok).
+  const pairingStandings = useMemo(
+    () => standingsSystem === 'swiss'
+      ? calculatedPlayers
+      : computeStandings(players, matches, { maxRounds: roundsLimit, system: 'swiss' }),
+    [players, matches, roundsLimit, standingsSystem, calculatedPlayers]
+  );
+  // Kura yalnızca turnuva bittiğinde anlamlı (tüm maçlar bitti ve son tura ulaşıldı).
+  const tournamentFinished = useMemo(
+    () => matches.length > 0 && matches.every(m => m.status === 'completed') && Math.max(...matches.map(m => m.round || 0)) >= roundsLimit,
+    [matches, roundsLimit]
+  );
+  const drawGroups = useMemo(() => (tournamentFinished ? findDrawGroups(calculatedPlayers) : []), [tournamentFinished, calculatedPlayers]);
+
+  const handleSystemChange = async (e) => {
+    const value = e.target.value;
+    if (value === standingsSystem) return;
+    if (value === 'berger') {
+      const r = await Swal.fire({
+        title: "Döner sistem henüz tamamlanmadı",
+        text: "Seçersen yalnızca sıralama kuralı (DE › SB › WIN › Kura) değişir. Eşleştirme İsviçre sistemiyle devam eder. Devam edilsin mi?",
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Yine de seç",
+        cancelButtonText: "Vazgeç"
+      });
+      if (!r.isConfirmed) return;
+    }
+    try {
+      await updateDoc(doc(db, "tournaments", selectedT.id), { system: value });
+      setSelectedT?.({ ...selectedT, system: value });
+    } catch (err) {
+      console.error(err);
+      Swal.fire("Hata", "Sistem seçimi kaydedilemedi.", "error");
+    }
+  };
 
   // --- 🛠️ FONKSİYONLAR ---
     const handlePairingRequest = () => {
@@ -62,7 +100,7 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
       });
     }
 
-    runProfessionalSwiss(selectedT, players, calculatedPlayers, matches);
+    runProfessionalSwiss(selectedT, players, pairingStandings, matches);
   };
   const handleUpdatePlayer = async () => {
     if (!editingPlayer) return;
@@ -120,6 +158,20 @@ const exportMatchesToExcel = () => {
     const worksheet = XLSX.utils.json_to_sheet(data);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, "Maç Sonuçları");
+    const standingsRows = calculatedPlayers.map((p, i) => ({
+      "SIRA": i + 1,
+      "B.NO": p.bNo,
+      "AD SOYAD": p.name,
+      "KURUM": p.school || "",
+      "PUAN": p.points,
+      "BH-1": standingsSystem === 'berger' ? "-" : p.bh_c1,
+      "SB": p.sb,
+      "BHBH": standingsSystem === 'berger' ? "-" : p.bh_sum,
+      "DE": p.de == null ? "-" : p.de,
+      "WIN": p.winCount,
+      "KURA": tournamentFinished && p.needsDraw ? "KURA ÇEKİLMELİ" : ""
+    }));
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(standingsRows), "Sıralama");
     XLSX.writeFile(workbook, `${selectedT.name.replace(/\s/g, "_")}_Sonuclar.xlsx`);
   };
   return (
@@ -188,6 +240,32 @@ const exportMatchesToExcel = () => {
       <div className="min-h-[600px]">
         {activeSubTab === 'standings' && (
             <div className="bg-white p-10 rounded-[4rem] shadow-sm border border-slate-100 animate-in fade-in">
+                <div className="mb-6 flex flex-wrap items-center gap-3">
+                    <span className="inline-block text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-xl bg-slate-900 text-white">
+                        {standingsSystem === 'berger'
+                            ? 'Eşitlik bozma: Döner sistem (TAZOF md. 3.4.2) · DE › SB › WIN › Kura'
+                            : 'Eşitlik bozma: İsviçre sistemi (TAZOF md. 3.4.1) · BH-1 › SB › BHBH › DE › WIN › Kura'}
+                    </span>
+                    <select value={standingsSystem} onChange={handleSystemChange} className="text-[10px] font-black uppercase px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600">
+                        <option value="swiss">İsviçre sistemi</option>
+                        <option value="berger">Döner sistem (tamamlanmadı)</option>
+                    </select>
+                </div>
+                {standingsSystem === 'berger' && (
+                    <div className="mb-6 p-5 rounded-3xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                        ⚠️ Döner sistem henüz tamamlanmadı. Şu an yalnızca sıralama kuralı (DE › SB › WIN › Kura) uygulanıyor; eşleştirme İsviçre sistemiyle yapılmaya devam ediyor.
+                    </div>
+                )}
+                {standingsSystem === 'swiss' && players.length > 0 && players.length < 10 && (
+                    <div className="mb-6 p-4 rounded-3xl bg-slate-50 border border-slate-200 text-slate-500 text-[11px] font-bold">
+                        ℹ️ TAZOF&apos;a göre 10&apos;dan az sporcuda Döner sistem uygulanır. Bu özellik henüz tamamlanmadığı için İsviçre sistemi kullanılıyor.
+                    </div>
+                )}
+                {drawGroups.length > 0 && (
+                    <div className="mb-6 p-5 rounded-3xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
+                        ⚠️ Tüm ölçütlerde eşitlik sürüyor, kura çekilmeli: {drawGroups.map(g => `${g.from}-${g.to}. sıra (${g.players.map(x => x.name).join(', ')})`).join(' · ')}
+                    </div>
+                )}
                 <table className="w-full text-xs border-collapse">
                     <thead>
                         <tr className="bg-slate-100 text-slate-500 uppercase font-black tracking-widest text-center border">
@@ -196,10 +274,11 @@ const exportMatchesToExcel = () => {
                             <th className="p-4 border text-left">AD SOYAD</th>
                             <th className="p-4 border text-left">KURUM</th>
                             <th className="p-4 border bg-indigo-50 text-indigo-600 text-lg">PUAN</th>
-                            <th className="p-4 border text-blue-500 italic">BH:GP/C1</th>
+                            <th className="p-4 border text-blue-500 italic">BH-1</th>
                             <th className="p-4 border text-slate-400 font-medium">SB</th>
-                            <th className="p-4 border text-slate-400 font-medium">BHs</th>
-                            <th className="p-4 border">WIN/P</th>
+                            <th className="p-4 border text-slate-400 font-medium">BHBH</th>
+                            <th className="p-4 border text-slate-400 font-medium">DE</th>
+                            <th className="p-4 border">WIN</th>
                             <th className="p-4 border text-slate-400">RENK (DENGESİ)</th>
                             <th className="p-4 border text-red-400">ÇEKİL / SİL</th>
                         </tr>
@@ -209,11 +288,12 @@ const exportMatchesToExcel = () => {
                             <tr key={p.id} className="hover:bg-slate-50 border-b last:border-0 transition-colors">
                                 <td className="p-4 font-black text-lg">{i + 1}</td>
                                 <td className="p-4 opacity-40">{p.bNo}</td>
-                                <td className="p-4 text-left font-black text-sm truncate max-w-[200px]">{p.name}</td>
+                                <td className="p-4 text-left font-black text-sm truncate max-w-[200px]">{p.name}{tournamentFinished && p.needsDraw && <span title="Tüm ölçütlerde eşit: kura çekilmeli" className="ml-2 text-[9px] font-black px-2 py-1 rounded-lg bg-amber-500 text-white">KURA</span>}</td>
                                 <td className="p-4 text-left text-[9px] text-slate-400">{p.school || '-'}</td><td className="p-4 text-indigo-600 bg-indigo-50/20 text-lg font-black">{p.points}</td>
-                                <td className="p-4 text-blue-500">{p.bh_c1.toFixed(1)}</td>
+                                <td className="p-4 text-blue-500">{standingsSystem === 'berger' ? '-' : p.bh_c1.toFixed(1)}</td>
                                 <td className="p-4 opacity-60 font-medium">{p.sb.toFixed(1)}</td>
-                                <td className="p-4 opacity-60 font-medium">{p.bh_sum.toFixed(1)}</td>
+                                <td className="p-4 opacity-60 font-medium">{standingsSystem === 'berger' ? '-' : p.bh_sum.toFixed(1)}</td>
+                                <td className="p-4 opacity-60 font-medium">{p.de == null ? '-' : p.de.toFixed(1)}</td>
                                 <td className="p-4 font-medium">{p.winCount}</td>
                                 <td className="p-4 border text-[10px]">
   <span className={Math.abs((p.whiteCount||0)-(p.blackCount||0)) >= 2 ? 'text-red-500 font-black' : 'text-slate-400'}>
@@ -231,7 +311,7 @@ const exportMatchesToExcel = () => {
         )}
 
         {activeSubTab === 'pairings' && (
-            <TournamentPairings selectedT={selectedT} players={players} calculatedPlayers={calculatedPlayers} matches={matches} user={user} />
+            <TournamentPairings selectedT={selectedT} players={players} calculatedPlayers={pairingStandings} matches={matches} user={user} />
         )}
 
 {activeSubTab === 'registration' && (
