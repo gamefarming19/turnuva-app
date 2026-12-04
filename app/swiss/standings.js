@@ -208,10 +208,15 @@ const computeStandingsTazof = (players, matches, options = {}) => {
   });
 
   const byId = new Map(rows.map((r) => [r.id, r]));
-  // BHBH'de RAKİBİN Buchholz'u toplanırken rakibin bay turu, Swiss-Manager'da ½ × oynanan tur (R) sayılıyor
-  // (kendi BH-1/SB hesabındaki "bay öncesi puan + ½ × kalan tur" değil; slayt 4: "Bay turunda ½ × tur sayısı").
-  // Gerçek Swiss-Manager çıktısıyla 2, 3 ve 4 tur sonrası 17 sporcuda doğrulandı; bkz. tests/standings.test.mjs
-  const bhForBhbh = (o) => (o?.bh || 0) + sum((o?.contribs || []).filter((c) => c.kind === 'bye').map((c) => 0.5 * R - c.bh));
+  // BHBH'de RAKİBİN Buchholz'u toplanırken:
+  //   - oynanan (played) ve hükmen (forfeitWin/forfeitLoss) turlar: karşıdaki gerçek rakibin seenOf puanı
+  //   - bay (bye) ve çıkarıldığı/turda olmadığı (absent) turlar: ½ × oynanan tur (R)
+  // Gerçek Swiss-Manager çıktısıyla 2, 3, 4 ve 5 tur sonrası (bay, hükmen ve çıkarılan oyuncu dahil) doğrulandı.
+  const bhForBhbh = (o) => sum((o?.contribs || []).map((c) => {
+    if (c.kind === 'played') return c.bh;
+    if ((c.kind === 'forfeitWin' || c.kind === 'forfeitLoss') && c.opp) return seenOf(c.opp);
+    return 0.5 * R;
+  }));
   rows.forEach((r) => {
     r.bh_sum = isBerger ? 0 : sum(r.contribs.map((c) => {
       if (c.kind === 'played' || c.kind === 'forfeitWin' || c.kind === 'forfeitLoss') return bhForBhbh(byId.get(c.opp));

@@ -145,8 +145,9 @@ export class FideDutchEngine {
     for (let gi = 0; gi < groups.length; gi++) {
       const residents = groups[gi];
       const lower = groups.slice(gi + 1).flat();
+      const nextGroup = groups[gi + 1] || [];
       this.addLog(`📂 Puan grubu ${scores[gi]}: ${residents.length} oyuncu, gelen (MDP): ${carried.length}`);
-      const res = this.solveBracket(carried, residents, lower);
+      const res = this.solveBracket(carried, residents, lower, nextGroup);
       if (!res) return this.fail(`Puan grubu ${scores[gi]} kurala uygun eşleştirilemedi.`);
       pairs.push(...res.pairs);
       carried = [...res.downfloaters].sort((a, b) => this.order(a, b));
@@ -159,11 +160,11 @@ export class FideDutchEngine {
     return { ok: true, pairs, bye, logs: this.logs };
   }
 
-  solveBracket(mdps, residents, lower) {
+  solveBracket(mdps, residents, lower, nextGroup = []) {
     const n = mdps.length + residents.length;
     const maxPairs = Math.min(Math.floor(n / 2), residents.length); // [C6]
     for (let P = maxPairs; P >= 0; P--) {
-      const best = this.searchBracket(mdps, residents, lower, P);
+      const best = this.searchBracket(mdps, residents, lower, P, nextGroup);
       if (best) {
         if (P < maxPairs) this.addLog(`   ⚠️ En çok ${maxPairs} çift mümkün değil, ${P} çift kuruldu (kural/tamamlama kısıtı).`);
         return best;
@@ -172,7 +173,7 @@ export class FideDutchEngine {
     return null;
   }
 
-  searchBracket(mdps, residents, lower, P) {
+  searchBracket(mdps, residents, lower, P, nextGroup = []) {
     let best = null;
     let perfect = false;
     const mdpSet = new Set(mdps.map((p) => p.id));
@@ -184,9 +185,11 @@ export class FideDutchEngine {
       this.leaves++;
       if (this.leaves > this.maxLeaves) { this.stop = true; return true; }
       if (!this.canComplete([...down, ...lower])) return false; // [C4]
+      const nextBlocked = nextGroup.length > 0 && down.length === 1 && nextGroup.every((r) => !this.compatible(down[0], r));
       const q = this.quality(pairs, down, mdpSet);
-      if (!best || this.better(q, best.q)) best = { pairs, downfloaters: down, q };
-      if (this.isPerfect(q)) { perfect = true; return true; }
+      const isBetter = !best || (best.nextBlocked !== nextBlocked ? !nextBlocked : this.better(q, best.q));
+      if (isBetter) best = { pairs, downfloaters: down, q, nextBlocked };
+      if (!nextBlocked && this.isPerfect(q)) { perfect = true; return true; }
       return false;
     };
 
