@@ -23,7 +23,6 @@ function ResultModalContent({
   const [showForfeit, setShowForfeit] = useState(false);
 
   const isBye = match.p2_id === "BYE";
-  const firstName = (name) => String(name || "").split(' ')[0];
 
   return (
     <div className="fixed inset-0 bg-slate-950/98 backdrop-blur-xl z-[1000] flex items-center justify-center p-4">
@@ -74,9 +73,11 @@ function ResultModalContent({
         <div className="space-y-4">
           <button 
             onClick={() => onSubmit(match, "1-0", match.p1)} 
-            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-6 rounded-[2.5rem] font-black text-sm uppercase shadow-xl transition-all active:scale-95"
+            title={match.p1}
+            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white h-[68px] shrink-0 px-6 flex flex-col items-center justify-center rounded-[2.5rem] font-black uppercase shadow-xl transition-all active:scale-95"
           >
-            {firstName(match.p1)} KAZANDI
+            <span className="block w-full truncate text-sm leading-5">{match.p1}</span>
+            <span className="block text-[10px] leading-[14px] opacity-80">KAZANDI</span>
           </button>
 
           <button 
@@ -91,10 +92,16 @@ function ResultModalContent({
           <button 
             disabled={isBye}
             onClick={() => onSubmit(match, "0-1", match.p2)} 
-            className={`w-full py-6 rounded-[2.5rem] font-black text-sm uppercase shadow-xl transition-all
+            title={isBye ? undefined : match.p2}
+            className={`w-full h-[68px] shrink-0 px-6 flex flex-col items-center justify-center rounded-[2.5rem] font-black text-sm uppercase shadow-xl transition-all
               ${isBye ? "opacity-20 cursor-not-allowed bg-rose-900/20 text-slate-600" : "bg-rose-600 hover:bg-rose-500 text-white"}`}
           >
-            {isBye ? "BYE" : `${firstName(match.p2)} KAZANDI`}
+            {isBye ? "BYE" : (
+            <>
+            <span className="block w-full truncate text-sm leading-5">{match.p2}</span>
+            <span className="block text-[10px] leading-[14px] opacity-80">KAZANDI</span>
+            </>
+            )}
           </button>
 
           {!isBye && (
@@ -112,17 +119,19 @@ function ResultModalContent({
               <div className="grid grid-cols-2 gap-3">
                 <button
                   onClick={() => onSubmit(match, "0-1", match.p2, true)}
-                  className="bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white border border-amber-500/20 py-4 px-2 rounded-2xl font-black text-[10px] uppercase truncate transition-all active:scale-95"
+                  className="bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white border border-amber-500/20 h-[49px] min-w-0 px-2 flex flex-col items-center justify-center rounded-2xl font-black text-[10px] uppercase transition-all active:scale-95"
                   title={`${match.p1} gelmedi, ${match.p2} hükmen galip`}
                 >
-                  {firstName(match.p1)} GELMEDİ
+                  <span className="block w-full truncate text-[10px] leading-[14px]">{match.p1}</span>
+            <span className="block text-[9px] leading-[14px] opacity-80">GELMEDİ</span>
                 </button>
                 <button
                   onClick={() => onSubmit(match, "1-0", match.p1, true)}
-                  className="bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white border border-amber-500/20 py-4 px-2 rounded-2xl font-black text-[10px] uppercase truncate transition-all active:scale-95"
+                  className="bg-amber-500/10 hover:bg-amber-500 text-amber-500 hover:text-white border border-amber-500/20 h-[49px] min-w-0 px-2 flex flex-col items-center justify-center rounded-2xl font-black text-[10px] uppercase transition-all active:scale-95"
                   title={`${match.p2} gelmedi, ${match.p1} hükmen galip`}
                 >
-                  {firstName(match.p2)} GELMEDİ
+                  <span className="block w-full truncate text-[10px] leading-[14px]">{match.p2}</span>
+            <span className="block text-[9px] leading-[14px] opacity-80">GELMEDİ</span>
                 </button>
               </div>
               <button
