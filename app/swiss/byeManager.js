@@ -11,7 +11,7 @@ export class FideByeManager {
 
   // PAB: rakip yok, renk yok, galibiyet puanı (C.04.1 madde 3). Maç doğrudan TAMAMLANMIŞ
   // olarak yazılır ve puan aynı batch içinde işlenir; elle sonuç girişi gerekmez.
-  // win_count: TAZOF'ta bay galibiyet sayılmaz (md. 3.4.1 madde 5), bu yüzden artırılmaz.
+  // win_count: C.07 madde 7.1 (WIN) bye'ı galibiyet sayar.
   static createByeMatch(batch, tournamentId, round, byePlayer) {
     const matchRef = doc(collection(db, "matches"));
     batch.set(matchRef, {
@@ -32,7 +32,8 @@ export class FideByeManager {
     });
     batch.update(doc(db, "players", byePlayer.id), {
       receivedBye: true,
-      points: increment(1)
+      points: increment(1),
+      win_count: increment(1)
     });
   }
 }

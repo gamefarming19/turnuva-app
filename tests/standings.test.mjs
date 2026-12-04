@@ -20,7 +20,7 @@ const get = (rows, id) => rows.find((r) => r.id === id);
 let n = 0;
 const test = (name, fn) => { fn(); n++; console.log("✓", name); };
 
-test("Slayt 1-2: bay geçen Zeynep — kendi hayali rakibi 2, rakiplerin gözünde 3½, bay galibiyet sayılmaz", () => {
+test("Slayt 1-2: bay geçen Zeynep — kendi hayali rakibi 2, rakiplerin gözünde 3½, bay WIN'e sayılır", () => {
   const players = mk(["Z", "A", "B", "C", "D"]);
   const matches = [BYE(1, "Z"), M(2, "Z", "A", "1-0"), M(3, "Z", "B", "1-0"), M(4, "Z", "C", "1-0"), M(5, "D", "Z", "1-0")];
   const rows = computeStandings(players, matches, { detail: true });
@@ -29,7 +29,7 @@ test("Slayt 1-2: bay geçen Zeynep — kendi hayali rakibi 2, rakiplerin gözün
   assert.equal(z.contribs.find((c) => c.kind === "bye").bh, 2);
   assert.equal(z.contribs.find((c) => c.kind === "bye").sb, 2);
   assert.equal(get(rows, "A").contribs.find((c) => c.opp === "Z").bh, 3.5);
-  assert.equal(z.winCount, 3);
+  assert.equal(z.winCount, 4); // 3 oynanan galibiyet + bay (hükmen galibiyet ise sayılmaz)
 });
 
 test("Slayt 2: hayali rakip = önceki puan + ½ × kalan tur (bay 3. turda)", () => {
@@ -136,6 +136,18 @@ const compareWithSwissManager = (maxRound, expected) => {
 
 test("Gerçek Swiss-Manager (2 tur sonrası): puan, BH-1, SB ve BHBH 17 sporcuda birebir aynı", () => compareWithSwissManager(2, SM_AFTER_2));
 test("Gerçek Swiss-Manager (3 tur sonrası): puan, BH-1, SB ve BHBH 17 sporcuda birebir aynı", () => compareWithSwissManager(3, SM_AFTER_3));
+
+const SM_MATCHES_4 = [[4, 6, 5, "1-0"], [4, 13, 7, "0-1"], [4, 17, 15, "1-0"], [4, 8, 1, "0.5-0.5"], [4, 4, 16, "1-0"], [4, 2, 12, "0-1"], [4, 10, 14, "1-0"], [4, 9, 3, "0.5-0.5"], [4, 11, null, "1-0"]];
+// B.NO -> [puan, BH-1, SB, BHBH, WIN]
+const SM_AFTER_4 = {"6": [4.0, 6.5, 7.5, 36.0, 4], "7": [3.5, 6.5, 6.75, 37.5, 3], "5": [3.0, 8.5, 5.5, 33.5, 3], "17": [3.0, 6.0, 4.5, 27.0, 3], "4": [2.5, 8.0, 5.5, 33.5, 1], "12": [2.5, 5.5, 3.25, 34.5, 2], "1": [2.0, 8.5, 3.25, 32.5, 1], "8": [2.0, 8.0, 4.25, 33.5, 1], "13": [2.0, 8.0, 3.0, 30.0, 2], "15": [2.0, 7.0, 2.0, 26.5, 2], "10": [2.0, 4.0, 1.5, 27.5, 2], "16": [1.5, 8.5, 2.0, 32.5, 1], "3": [1.5, 5.5, 1.5, 30.5, 1], "11": [1.5, 5.0, 1.0, 22.5, 1], "2": [1.0, 7.0, 1.5, 31.0, 1], "14": [1.0, 6.5, 1.0, 26.5, 0], "9": [1.0, 5.0, 1.25, 33.0, 0]};
+test("Gerçek Swiss-Manager (4 tur sonrası): puan, BH-1, SB, BHBH ve WIN 17 sporcuda birebir aynı", () => {
+  const rows = computeStandings(smPlayers, [...smMatches(3), ...SM_MATCHES_4.map(([r, a, b, res]) => (b === null ? BYE(r, a) : M(r, a, b, res)))]);
+  for (const [bNo, [pts, bh1, sb, bhbh, win]] of Object.entries(SM_AFTER_4)) {
+    const r = rows.find((x) => x.bNo === Number(bNo));
+    assert.deepEqual([r.points, r.bh_c1, r.sb, r.bh_sum, r.winCount], [pts, bh1, sb, bhbh, win], `B.NO ${bNo}`);
+  }
+  assert.deepEqual(rows.map((r) => r.bNo), [6, 7, 5, 17, 4, 12, 1, 8, 13, 15, 10, 16, 3, 11, 2, 14, 9]); // Swiss-Manager sırası
+});
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${n} test geçti`);

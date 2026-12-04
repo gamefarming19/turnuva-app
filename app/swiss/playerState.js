@@ -9,7 +9,6 @@ export const isForfeitMatch = (m) => m?.forfeit === true;
 export const emptyState = () => ({
   points: 0,
   win_count: 0,
-    winsWithBye: 0, // FIDE C.07 WIN: bay galibiyet sayılır. TAZOF'ta kullanılmaz (win_count hükmen/bay hariç).
   whiteCount: 0,
   blackCount: 0,
   colorHistory: "",
@@ -35,7 +34,7 @@ export const recomputePlayerState = (players, matches) => {
       if (isByeMatch(m)) {
         if (a) {
           a.points += 1;
-          a.winsWithBye += 1;
+          a.win_count += 1;
           a.receivedBye = true;
           a.floats[r] = "D";
         }
@@ -58,8 +57,8 @@ export const recomputePlayerState = (players, matches) => {
 
       if (a) { a.whiteCount += 1; a.colorHistory = "W" + a.colorHistory; }
       if (b) { b.blackCount += 1; b.colorHistory = "B" + b.colorHistory; }
-      if (m.result === "1-0" && a) { a.points += 1; a.win_count += 1; a.winsWithBye += 1; }
-      else if (m.result === "0-1" && b) { b.points += 1; b.win_count += 1; b.winsWithBye += 1; }
+      if (m.result === "1-0" && a) { a.points += 1; a.win_count += 1; }
+      else if (m.result === "0-1" && b) { b.points += 1; b.win_count += 1; }
       else if (m.result === "0.5-0.5") { if (a) a.points += 0.5; if (b) b.points += 0.5; }
 
       const sa = before.get(m.p1_id) ?? 0;

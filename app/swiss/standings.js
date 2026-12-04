@@ -8,7 +8,7 @@
 //
 // TAZOF İsviçre (md. 3.4.1; Swiss-Manager "counted as a game against a virtual opponent", kendi puanlarını ekle: Hayır):
 //   1 Buchholz-1 (alttan) · 2 Sonneborn-Berger · 3 Buchholz Buchholzu · 4 aralarındaki maç (DE) ·
-//   5 galibiyet sayısı (hükmen ve bay hariç) · 6 kura (needsDraw işaretlenir; ekranda isim sırası fallback)
+//   5 galibiyet sayısı (hükmen hariç; bay galibiyet sayılır) · 6 kura (needsDraw işaretlenir; ekranda isim sırası fallback)
 //
 // TAZOF Döner / Berger (md. 3.4.2; <10 sporcu, Buchholz kullanılmaz):
 //   1 aralarındaki maç (DE) · 2 Sonneborn-Berger · 3 galibiyet sayısı (hükmen ve bay hariç) · 4 kura
@@ -180,6 +180,7 @@ const computeStandingsTazof = (players, matches, options = {}) => {
         contribs.push({ round: r, kind: 'played', opp: c.opp, bh: o, sb: o * c.mine });
         if (c.mine === 1) wins += 1;
       } else if (c && (c.kind === 'bye' || c.kind === 'forfeitWin')) {
+        if (c.kind === 'bye') wins += 1;                        // Swiss-Manager WIN: bay galibiyet sayılır, hükmen galibiyet sayılmaz
         const v = before + 0.5 * (R - r);                       // hayali rakip kaybeder
         contribs.push({ round: r, kind: c.kind, opp: c.opp, bh: v, sb: v });
       } else {                                                  // hükmen mağlubiyet ya da turda yok: hayali rakip kazanır
@@ -207,10 +208,10 @@ const computeStandingsTazof = (players, matches, options = {}) => {
   });
 
   const byId = new Map(rows.map((r) => [r.id, r]));
-  // BHBH'de RAKİBİN Buchholz'u toplanırken rakibin bay turu, Swiss-Manager'da "bay öncesi puan + ½ × oynanan tur"
-  // olarak sayılıyor (kendi BH-1/SB hesabındaki "+ ½ × kalan tur" değil): fark bay turu başına ½ × bay turunun numarası.
-  // (Gerçek Swiss-Manager çıktısıyla 2 ve 3 tur sonrası 17 sporcuda doğrulandı; bkz. tests/standings.test.mjs)
-  const bhForBhbh = (o) => (o?.bh || 0) + 0.5 * sum((o?.contribs || []).filter((c) => c.kind === 'bye').map((c) => c.round));
+  // BHBH'de RAKİBİN Buchholz'u toplanırken rakibin bay turu, Swiss-Manager'da ½ × oynanan tur (R) sayılıyor
+  // (kendi BH-1/SB hesabındaki "bay öncesi puan + ½ × kalan tur" değil; slayt 4: "Bay turunda ½ × tur sayısı").
+  // Gerçek Swiss-Manager çıktısıyla 2, 3 ve 4 tur sonrası 17 sporcuda doğrulandı; bkz. tests/standings.test.mjs
+  const bhForBhbh = (o) => (o?.bh || 0) + sum((o?.contribs || []).filter((c) => c.kind === 'bye').map((c) => 0.5 * R - c.bh));
   rows.forEach((r) => {
     r.bh_sum = isBerger ? 0 : sum(r.contribs.map((c) => {
       if (c.kind === 'played' || c.kind === 'forfeitWin' || c.kind === 'forfeitLoss') return bhForBhbh(byId.get(c.opp));
