@@ -369,39 +369,39 @@ const exportMatchesToExcel = () => {
                 <table className="w-full text-xs border-collapse">
                     <thead>
                         <tr className="bg-slate-100 text-slate-500 uppercase font-black tracking-widest text-center border">
-                            <th className="p-4 border">SIRA</th>
-                            <th className="p-4 border">B.NO</th>
-                            <th className="p-4 border text-left">AD SOYAD</th>
-                            <th className="p-4 border text-left">KURUM</th>
-                            <th className="p-4 border bg-indigo-50 text-indigo-600 text-lg">PUAN</th>
-                            <th className="p-4 border text-blue-500 italic">BH-1</th>
-                            <th className="p-4 border text-slate-400 font-medium">SB</th>
-                            <th className="p-4 border text-slate-400 font-medium">BHBH</th>
-                            <th className="p-4 border text-slate-400 font-medium">DE</th>
-                            <th className="p-4 border">WIN</th>
-                            <th className="p-4 border text-slate-400">RENK (DENGESİ)</th>
-                            <th className="p-4 border text-red-400">OYUNCU DURUMU</th>
+                            <th className="px-2.5 py-2 border">SIRA</th>
+                            <th className="px-2.5 py-2 border">B.NO</th>
+                            <th className="px-2.5 py-2 border text-left">AD SOYAD</th>
+                            <th className="px-2.5 py-2 border text-left">KURUM</th>
+                            <th className="px-2.5 py-2 border bg-indigo-50 text-indigo-600 text-sm">PUAN</th>
+                            <th className="px-2.5 py-2 border text-blue-500 italic">BH-1</th>
+                            <th className="px-2.5 py-2 border text-slate-400 font-medium">SB</th>
+                            <th className="px-2.5 py-2 border text-slate-400 font-medium">BHBH</th>
+                            <th className="px-2.5 py-2 border text-slate-400 font-medium">DE</th>
+                            <th className="px-2.5 py-2 border">WIN</th>
+                            <th className="px-2.5 py-2 border text-slate-400">RENK (DENGESİ)</th>
+                            <th className="px-2.5 py-2 border text-red-400">OYUNCU DURUMU</th>
                         </tr>
                     </thead>
                     <tbody className="font-bold text-slate-700 text-center uppercase">
                         {calculatedPlayers.map((p, i) => (
-                            <tr key={p.id} className={`hover:bg-slate-50 border-b last:border-0 transition-colors ${p.withdrawn ? 'opacity-50' : ''}`}>
-                                <td className="p-4 font-black text-lg">{i + 1}</td>
-                                <td className="p-4 opacity-40">{p.bNo}</td>
-                                <td className="p-4 text-left font-black text-sm truncate max-w-[200px]">{p.name}{p.withdrawn && <span title="Turnuvadan çıkarıldı: eşleştirilmez, oynadığı turlar ve puanı korunur" className="ml-2 text-[9px] font-black px-2 py-1 rounded-lg bg-slate-700 text-white">ÇIKARILDI{p.withdrawnRound ? ` (${p.withdrawnRound}. TURDAN)` : ''}</span>}{tournamentFinished && p.needsDraw && <span title="Tüm ölçütlerde eşit: kura çekilmeli" className="ml-2 text-[9px] font-black px-2 py-1 rounded-lg bg-amber-500 text-white">KURA</span>}</td>
-                                <td className="p-4 text-left text-[9px] text-slate-400">{p.school || '-'}</td><td className="p-4 text-indigo-600 bg-indigo-50/20 text-lg font-black">{p.points}</td>
-                                <td className="p-4 text-blue-500">{standingsSystem === 'berger' ? '-' : p.bh_c1.toFixed(1)}</td>
-                                <td className="p-4 opacity-60 font-medium">{p.sb.toFixed(1)}</td>
-                                <td className="p-4 opacity-60 font-medium">{standingsSystem === 'berger' ? '-' : p.bh_sum.toFixed(1)}</td>
-                                <td className="p-4 opacity-60 font-medium">{p.de == null ? '-' : p.de.toFixed(1)}</td>
-                                <td className="p-4 font-medium">{p.winCount}</td>
-                                <td className="p-4 border text-[10px]">
+                            <tr key={p.id} className={`even:bg-slate-50 hover:bg-indigo-50 border-b last:border-0 transition-colors ${p.withdrawn ? 'opacity-50' : ''}`}>
+                                <td className="px-2.5 py-1.5 font-black text-sm">{i + 1}</td>
+                                <td className="px-2.5 py-1.5 opacity-40">{p.bNo}</td>
+                                <td className="px-2.5 py-1.5 text-left font-black text-sm truncate max-w-[280px]">{p.name}{p.withdrawn && <span title="Turnuvadan çıkarıldı: eşleştirilmez, oynadığı turlar ve puanı korunur" className="ml-2 text-[9px] font-black px-2 py-1 rounded-lg bg-slate-700 text-white">ÇIKARILDI{p.withdrawnRound ? ` (${p.withdrawnRound}. TURDAN)` : ''}</span>}{tournamentFinished && p.needsDraw && <span title="Tüm ölçütlerde eşit: kura çekilmeli" className="ml-2 text-[9px] font-black px-2 py-1 rounded-lg bg-amber-500 text-white">KURA</span>}</td>
+                                <td className="px-2.5 py-1.5 text-left text-[9px] text-slate-600 truncate max-w-[220px]">{p.school || '-'}</td><td className="px-2.5 py-1.5 text-indigo-600 bg-indigo-50/20 text-sm font-black">{p.points}</td>
+                                <td className="px-2.5 py-1.5 text-blue-500">{standingsSystem === 'berger' ? '-' : p.bh_c1.toFixed(1)}</td>
+                                <td className="px-2.5 py-1.5 opacity-60 font-medium">{p.sb.toFixed(1)}</td>
+                                <td className="px-2.5 py-1.5 opacity-60 font-medium">{standingsSystem === 'berger' ? '-' : p.bh_sum.toFixed(1)}</td>
+                                <td className="px-2.5 py-1.5 opacity-60 font-medium">{p.de == null ? '-' : p.de.toFixed(1)}</td>
+                                <td className="px-2.5 py-1.5 font-medium">{p.winCount}</td>
+                                <td className="px-2.5 py-1.5 border text-[10px]">
   <span className={Math.abs((p.whiteCount||0)-(p.blackCount||0)) >= 2 ? 'text-red-500 font-black' : 'text-slate-400'}>
     {(p.whiteCount||0) - (p.blackCount||0) > 0 ? '+' : ''}{(p.whiteCount||0) - (p.blackCount||0)}
   </span>
   <span className="ml-1 opacity-40 font-mono">({p.colorHistory || '-'})</span>
 </td>
-                                <td className="p-4 text-center"><button title={p.withdrawn ? "Geri al" : "Turnuvadan çıkar (eşleştirilmez, oynadığı turlar korunur)"} onClick={() => handleTogglePlayer(p)} className={`text-[9px] font-black px-3 py-2 rounded-lg ${p.withdrawn ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-red-500 hover:text-white'}`}>{p.withdrawn ? 'ÇIKARILDI · GERİ AL' : 'OYUNCUYU ÇIKAR'}</button></td>
+                                <td className="px-2.5 py-1.5 text-center"><button title={p.withdrawn ? "Geri al" : "Turnuvadan çıkar (eşleştirilmez, oynadığı turlar korunur)"} onClick={() => handleTogglePlayer(p)} className={`text-[9px] font-black px-3 py-1 rounded-lg whitespace-nowrap ${p.withdrawn ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-red-500 hover:text-white'}`}>{p.withdrawn ? 'ÇIKARILDI · GERİ AL' : 'OYUNCUYU ÇIKAR'}</button></td>
                             </tr>
                         ))}
                     </tbody>

@@ -482,22 +482,22 @@ export default function PlayerRegistration({ selectedT, players, setEditingPlaye
             <RotateCcw size={14}/> Son aktarımı geri al ({lastBatch.count})
           </button>
         )}
-        <div className="grid gap-4">
+        <div className="grid gap-1.5">
           {[...players].sort((a,b)=>a.bNo - b.bNo).map((p) => (
-            <div key={p.id} className="p-6 bg-slate-50 rounded-[2rem] border border-slate-100 flex justify-between items-center group/item hover:bg-white hover:shadow-xl transition-all">
-              <div className="flex items-center gap-5 text-left text-slate-800">
-                <span className="w-12 h-12 bg-indigo-600 text-white rounded-2xl flex items-center justify-center font-black text-sm shadow-lg">{p.bNo}</span>
+            <div key={p.id} className="px-3.5 py-2 bg-slate-50 rounded-xl border border-slate-100 flex justify-between items-center group/item hover:bg-white hover:shadow-xl transition-all">
+              <div className="flex items-center gap-3 text-left text-slate-800">
+                <span className="w-8 h-8 shrink-0 bg-indigo-600 text-white rounded-lg flex items-center justify-center font-black text-xs shadow">{p.bNo}</span>
                 <div className="overflow-hidden">
-                  <h5 className="font-black uppercase text-base truncate max-w-[200px]">{p.name}</h5>
-                  <div className="flex gap-4 mt-1 opacity-50 text-[9px] font-black uppercase tracking-widest leading-none italic">
+                  <h5 className="font-black uppercase text-[13px] truncate max-w-[200px]">{p.name}</h5>
+                  <div className="flex gap-4 mt-0.5 opacity-50 text-[9px] font-black uppercase tracking-widest leading-none italic">
                     <span className="flex items-center gap-1"><School size={12}/> {p.school || '-'}</span>
                     <span className="flex items-center gap-1"><MapPin size={12}/> {p.city || '-'}/{p.district || '-'}</span>
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => setEditingPlayer(p)} className="p-3 text-indigo-300 hover:text-indigo-600 transition-all opacity-0 group-hover/item:opacity-100"><Edit2 size={20}/></button>
-                {!hasPairings && <button onClick={() => deletePlayer(p)} className="p-3 text-red-200 hover:text-red-500 transition-all opacity-0 group-hover/item:opacity-100"><Trash2 size={20}/></button>}
+                <button onClick={() => setEditingPlayer(p)} className="p-1.5 text-indigo-300 hover:text-indigo-600 transition-all opacity-0 group-hover/item:opacity-100"><Edit2 size={16}/></button>
+                {!hasPairings && <button onClick={() => deletePlayer(p)} className="p-1.5 text-red-200 hover:text-red-500 transition-all opacity-0 group-hover/item:opacity-100"><Trash2 size={16}/></button>}
               </div>
             </div>
           ))}
