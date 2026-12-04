@@ -287,10 +287,18 @@ export class FideDutchEngine {
         const leftover = S2.filter((_, j) => !used[j]);
         return visit(pairs.slice(), leftover);
       }
+      const pr1 = this.pref(S1[i]);
+      const cands = [];
       for (let j = 0; j < S2.length; j++) {
         if (used[j]) continue;
         if (++this.nodes > this.maxNodes) { this.stop = true; return true; }
         if (!this.compatible(S1[i], S2[j])) continue;
+        const pr2 = this.pref(S2[j]);
+        const conflict = pr1.pref && pr2.pref && pr1.pref === pr2.pref ? 1 : 0;
+        cands.push({ j, conflict });
+      }
+      cands.sort((a, b) => a.conflict - b.conflict || a.j - b.j);
+      for (const { j } of cands) {
         used[j] = true;
         pairs.push({ p1: S1[i], p2: S2[j] });
         if (rec(i + 1)) return true;
