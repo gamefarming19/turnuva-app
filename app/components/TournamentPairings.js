@@ -7,6 +7,7 @@ import {
 import { Info, X, RotateCcw, RefreshCw, Edit3 } from "lucide-react";
 import Swal from "sweetalert2";
 import { submitMatchResult } from "../swiss/matchActions";
+import { withdrawPlayer } from "../swiss/withdrawActions";
 import { recomputePlayerState } from "../swiss/playerState";
 import ResultModal from "./ResultModal";
 export default function TournamentPairings({ selectedT, players, calculatedPlayers, matches, user }) {
@@ -94,9 +95,13 @@ const resetAllMatches = async () => {
 };
 
   // --- 🛠️ 3. KOORDİNATÖR SONUÇ GİRİŞİ ---
-  const handleResult = async (match, score, winnerName) => {
+  const handleResult = async (match, score, winnerName, forfeit = false) => {
     const res = await Swal.fire({
-      title: score === "0.5-0.5" ? "Berabere mi?" : `${winnerName} Kazandı mı?`,
+      title: forfeit
+        ? (score === "0-0"
+            ? "İkisi de gelmedi mi? (çift hükmen, iki tarafa da puan verilmez)"
+            : `${score === "1-0" ? match.p2 : match.p1} gelmedi, ${winnerName} hükmen galip sayılsın mı?`)
+        : (score === "0.5-0.5" ? "Berabere mi?" : `${winnerName} Kazandı mı?`),
       showCancelButton: true,
       confirmButtonText: 'Evet',
       background: '#fff'
@@ -115,6 +120,7 @@ const resetAllMatches = async () => {
       await submitMatchResult({
         match: match,
         score: score,
+        forfeit: forfeit,
         refereeName: "KOORDİNATÖR (" + user.name + ")",
         refereeId: user.uid,
         details: finalDetails
@@ -123,6 +129,25 @@ const resetAllMatches = async () => {
       // State'leri temizle
       setSelectedMatch(null);
       setDetails({});
+
+      // Gelmeyen sporcu: sonraki turlarda eşleştirilsin mi? (çıkarılmazsa her tur birine bedava puan gider)
+      if (forfeit) {
+        const absentIds = score === "0-0" ? [match.p1_id, match.p2_id] : [score === "1-0" ? match.p2_id : match.p1_id];
+        for (const pid of absentIds) {
+          const pl = players.find(x => x.id === pid);
+          if (!pl || pl.withdrawn) continue;
+          const ask = await Swal.fire({
+            title: `${pl.name} sonraki turlarda eşleştirilsin mi?`,
+            text: "Çıkarılmazsa program onu her tur yeniden eşleştirir ve her tur birine bedava puan gider.",
+            icon: "question",
+            showDenyButton: true,
+            confirmButtonText: "Turnuvadan çıkar",
+            denyButtonText: "Kalsın",
+            confirmButtonColor: "#e11d48"
+          });
+          if (ask.isConfirmed) await withdrawPlayer(pid, (match.round || 0) + 1);
+        }
+      }
 
       Swal.fire({
         title: "Kaydedildi",
@@ -185,7 +210,7 @@ const resetAllMatches = async () => {
 
                   <div onClick={() => setSelectedMatch(m)} className="flex justify-between items-center font-black text-slate-800 leading-tight gap-2 text-center overflow-hidden cursor-pointer group">
                       <div className="flex-1 min-w-0 text-left"><span className="text-[8px] text-indigo-500 block mb-1 uppercase opacity-50">B.NO: {m.p1_bNo}</span><span className="truncate block text-sm tracking-tighter uppercase font-black" title={m.p1}>{m.p1}</span></div>
-                      <div className={`px-3 py-1.5 rounded-full text-[10px] shrink-0 font-black border-2 transition-all ${m.status==='pending' ? 'bg-blue-500 text-white border-red-200 group-hover:bg-[#F07D1D] group-hover:text-white border-none shadow-md shadow-blue-500' : 'bg-[#F07D1D] text-white shadow-md border-none shadow-gray-500'}`}>{m.status==='pending' ? 'GİRİŞ' : m.result}</div>
+                      <div className={`px-3 py-1.5 rounded-full text-[10px] shrink-0 font-black border-2 transition-all ${m.status==='pending' ? 'bg-blue-500 text-white border-red-200 group-hover:bg-[#F07D1D] group-hover:text-white border-none shadow-md shadow-blue-500' : 'bg-[#F07D1D] text-white shadow-md border-none shadow-gray-500'}`}>{m.status==='pending' ? 'GİRİŞ' : (m.forfeit ? `${m.result} (H)` : m.result)}</div>
                       <div className="flex-1 min-w-0 text-right"><span className="text-[8px] text-indigo-500 block mb-1 uppercase opacity-50">B.NO: {m.p2_bNo}</span><span className="truncate block text-sm tracking-tighter uppercase font-black" title={m.p2}>{m.p2}</span></div>
                   </div>
               </div>

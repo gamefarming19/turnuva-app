@@ -189,7 +189,7 @@ function MobileSpectatorView() {
                     </div>
                     <div className="flex justify-between items-center text-center mt-6">
                       <div className="flex-1 min-w-0 text-left"><span className="text-[8px] block opacity-40 mb-1 font-black">B.NO: {m.p1_bNo}</span><span className="text-sm font-black text-white uppercase truncate block tracking-tighter">{m.p1}</span></div>
-                      <div className={`px-5 py-2 rounded-2xl text-[11px] font-black mx-3 border-2 transition-all ${m.status === 'completed' ? 'bg-indigo-600 text-white border-indigo-500 shadow-lg' : 'bg-amber-500/10 text-amber-500 border-amber-500/20 animate-pulse'}`}>{m.status === 'completed' ? m.result : 'LIVE'}</div>
+                      <div className={`px-5 py-2 rounded-2xl text-[11px] font-black mx-3 border-2 transition-all ${m.status === 'completed' ? 'bg-indigo-600 text-white border-indigo-500 shadow-lg' : 'bg-amber-500/10 text-amber-500 border-amber-500/20 animate-pulse'}`}>{m.status === 'completed' ? (m.forfeit ? `${m.result} H` : m.result) : 'LIVE'}</div>
                       <div className="flex-1 min-w-0 text-right"><span className="text-[8px] block opacity-40 mb-1 font-black">B.NO: {m.p2_bNo}</span><span className="text-sm font-black text-white uppercase truncate block tracking-tighter">{m.p2}</span></div>
                     </div>
                   </div>

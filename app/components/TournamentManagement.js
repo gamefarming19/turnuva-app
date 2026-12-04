@@ -16,6 +16,8 @@ import PlayerRegistration from "./PlayerRegistration";
 import TournamentPairings from "./TournamentPairings";
 import SpectatorSettings from "./SpectatorSettings";
 import { runProfessionalSwiss } from "../swiss/pairingEngine";
+import { submitMatchResult } from "../swiss/matchActions";
+import { withdrawPlayer, reinstatePlayer } from "../swiss/withdrawActions";
 import { computeStandings, resolveSystem, findDrawGroups } from "../swiss/standings";
 import Swal from "sweetalert2";
 import * as XLSX from "xlsx";
@@ -86,7 +88,7 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
   };
 
   // --- 🛠️ FONKSİYONLAR ---
-    const handlePairingRequest = () => {
+    const handlePairingRequest = async () => {
     const currentRound = matches.length > 0 ? Math.max(...matches.map(m => m.round)) : 0;
     
     // 🛑 DEMO KISITLAMASI: Maksimum 2 Tur
@@ -100,8 +102,106 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
       });
     }
 
+    // Son turda gelmediği (hükmen yenik) halde hâlâ aktif olan sporcu var mı?
+    // Çıkarılmazsa her tur yeniden eşleştirilir ve her tur rakibine bedava puan gider.
+    const hasPending = matches.some(m => m.status === 'pending');
+    if (currentRound > 0 && !hasPending) {
+      const lastForfeitLosers = matches
+        .filter(m => m.round === currentRound && m.forfeit === true && m.status === 'completed' && m.p2_id !== "BYE")
+        .flatMap(m => m.result === "1-0" ? [m.p2_id] : m.result === "0-1" ? [m.p1_id] : m.result === "0-0" ? [m.p1_id, m.p2_id] : []);
+      const stillActive = players.filter(p => lastForfeitLosers.includes(p.id) && !p.withdrawn);
+      if (stillActive.length > 0) {
+        const r = await Swal.fire({
+          title: "Gelmeyen sporcu hâlâ aktif",
+          html: `<b>${stillActive.map(p => escHtml(p.name)).join(", ")}</b> son turda gelmedi (hükmen yenik) ama turnuvada aktif.<br><br>Çıkarılmazsa her tur yeniden eşleştirilir ve her tur rakibine bedava puan gider.`,
+          icon: "warning",
+          showDenyButton: true,
+          showCancelButton: true,
+          confirmButtonText: "Çıkar ve eşleştir",
+          denyButtonText: "Aktif bırak, eşleştir",
+          cancelButtonText: "Vazgeç",
+          confirmButtonColor: "#e11d48"
+        });
+        if (r.isDismissed) return;
+        if (r.isConfirmed) {
+          try {
+            await Promise.all(stillActive.map(p => withdrawPlayer(p.id, currentRound + 1)));
+          } catch (e) {
+            console.error(e);
+            return Swal.fire("Hata", "Sporcular çıkarılamadı.", "error");
+          }
+        }
+      }
+    }
+
     runProfessionalSwiss(selectedT, players, pairingStandings, matches);
   };
+  // --- OYUNCUYU ÇIKAR / GERİ AL (gelmeyen veya çekilen sporcu) ---
+  const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const handleTogglePlayer = async (p) => {
+    try {
+      if (p.withdrawn) {
+        const r = await Swal.fire({
+          title: `${escHtml(p.name)} geri alınsın mı?`,
+          text: "Oynamadığı turlar 0 puan ve “turda yok” olarak kalır. Bir sonraki turdan itibaren yeniden eşleştirilir.",
+          icon: "question",
+          showCancelButton: true,
+          confirmButtonText: "Geri al",
+          cancelButtonText: "Vazgeç"
+        });
+        if (r.isConfirmed) await reinstatePlayer(p.id);
+        return;
+      }
+
+      const lastRound = matches.length > 0 ? Math.max(...matches.map(m => m.round || 0)) : 0;
+      const pending = matches.find(m => m.status === 'pending' && (m.p1_id === p.id || m.p2_id === p.id));
+      const activeAfter = players.filter(x => !x.withdrawn && x.id !== p.id).length;
+      const info = `Kalan aktif oyuncu: <b>${activeAfter}</b> (${activeAfter % 2 === 0 ? "çift" : "tek"}).${activeAfter % 2 === 1 ? " Her tur bir oyuncuya BYE çıkar." : ""}`;
+
+      if (pending && (pending.isBye || pending.p2_id === "BYE")) {
+        return Swal.fire("Önce BYE sonucunu girin", "Bu sporcunun bekleyen BYE maçı var. Eşleştirmeler sekmesinden sonucu girdikten sonra çıkarın.", "info");
+      }
+
+      if (pending) {
+        const r = await Swal.fire({
+          title: `${escHtml(p.name)} gelmedi mi?`,
+          html: `Bu turdaki maçı sonuçlanmamış. <b>Gelmedi say</b> derseniz rakibi hükmen galip olur (1 puan, WIN'e yazılmaz) ve sporcu turnuvadan çıkarılır.<br><br>${info}<br><br><small>İki sporcu da gelmediyse sonucu Eşleştirmeler sekmesinde “İkisi de gelmedi” ile girin.</small>`,
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Gelmedi say ve çıkar",
+          cancelButtonText: "Önce sonucu gireyim",
+          confirmButtonColor: "#e11d48"
+        });
+        if (!r.isConfirmed) return;
+        await submitMatchResult({
+          match: pending,
+          score: pending.p1_id === p.id ? "0-1" : "1-0",
+          forfeit: true,
+          refereeName: "KOORDİNATÖR (" + (user?.name || "") + ")",
+          refereeId: user?.uid || "",
+          details: pending.details || {}
+        });
+        await withdrawPlayer(p.id, (pending.round || lastRound) + 1);
+        return;
+      }
+
+      const r = await Swal.fire({
+        title: `${escHtml(p.name)} turnuvadan çıkarılsın mı?`,
+        html: `Oynadığı turlar ve puanı korunur; sonraki turlarda eşleştirilmez.<br><br>${info}`,
+        icon: "warning",
+        showCancelButton: true,
+        confirmButtonText: "Çıkar",
+        cancelButtonText: "Vazgeç",
+        confirmButtonColor: "#e11d48"
+      });
+      if (r.isConfirmed) await withdrawPlayer(p.id, lastRound + 1);
+    } catch (e) {
+      console.error(e);
+      Swal.fire("Hata", e.message || "İşlem yapılamadı.", "error");
+    }
+  };
+
   const handleUpdatePlayer = async () => {
     if (!editingPlayer) return;
     const batch = writeBatch(db);
@@ -140,7 +240,7 @@ const exportMatchesToExcel = () => {
           "MASA": (m.isBye || m.p2_id === "BYE") ? "BYE" : m.tableNumber,
           "OYUNCU 1": m.p1,
           "RENK1": fullColorH1, // Artık son maçı da içerir
-          "SONUÇ": m.status === 'completed' ? m.result : "Oynanıyor",
+          "SONUÇ": m.status === 'completed' ? (m.forfeit ? `${m.result} (H)` : m.result) : "Oynanıyor",
           "RENK2": fullColorH2, // Artık son maçı da içerir
           "OYUNCU 2": m.p2,
           "HAKEM": m.details?.refereeName || "-",
@@ -280,15 +380,15 @@ const exportMatchesToExcel = () => {
                             <th className="p-4 border text-slate-400 font-medium">DE</th>
                             <th className="p-4 border">WIN</th>
                             <th className="p-4 border text-slate-400">RENK (DENGESİ)</th>
-                            <th className="p-4 border text-red-400">ÇEKİL / SİL</th>
+                            <th className="p-4 border text-red-400">OYUNCU DURUMU</th>
                         </tr>
                     </thead>
                     <tbody className="font-bold text-slate-700 text-center uppercase">
                         {calculatedPlayers.map((p, i) => (
-                            <tr key={p.id} className="hover:bg-slate-50 border-b last:border-0 transition-colors">
+                            <tr key={p.id} className={`hover:bg-slate-50 border-b last:border-0 transition-colors ${p.withdrawn ? 'opacity-50' : ''}`}>
                                 <td className="p-4 font-black text-lg">{i + 1}</td>
                                 <td className="p-4 opacity-40">{p.bNo}</td>
-                                <td className="p-4 text-left font-black text-sm truncate max-w-[200px]">{p.name}{tournamentFinished && p.needsDraw && <span title="Tüm ölçütlerde eşit: kura çekilmeli" className="ml-2 text-[9px] font-black px-2 py-1 rounded-lg bg-amber-500 text-white">KURA</span>}</td>
+                                <td className="p-4 text-left font-black text-sm truncate max-w-[200px]">{p.name}{p.withdrawn && <span title="Turnuvadan çıkarıldı: eşleştirilmez, oynadığı turlar ve puanı korunur" className="ml-2 text-[9px] font-black px-2 py-1 rounded-lg bg-slate-700 text-white">ÇIKARILDI{p.withdrawnRound ? ` (${p.withdrawnRound}. TURDAN)` : ''}</span>}{tournamentFinished && p.needsDraw && <span title="Tüm ölçütlerde eşit: kura çekilmeli" className="ml-2 text-[9px] font-black px-2 py-1 rounded-lg bg-amber-500 text-white">KURA</span>}</td>
                                 <td className="p-4 text-left text-[9px] text-slate-400">{p.school || '-'}</td><td className="p-4 text-indigo-600 bg-indigo-50/20 text-lg font-black">{p.points}</td>
                                 <td className="p-4 text-blue-500">{standingsSystem === 'berger' ? '-' : p.bh_c1.toFixed(1)}</td>
                                 <td className="p-4 opacity-60 font-medium">{p.sb.toFixed(1)}</td>
@@ -301,7 +401,7 @@ const exportMatchesToExcel = () => {
   </span>
   <span className="ml-1 opacity-40 font-mono">({p.colorHistory || '-'})</span>
 </td>
-                                <td className="p-4 text-center"><button title="Çekildi / geri al (çekilen oyuncu eşleştirilmez)" onClick={async()=> { await updateDoc(doc(db,"players",p.id), { withdrawn: !p.withdrawn }); }} className={`mr-2 text-[9px] font-black px-2 py-1 rounded-lg ${p.withdrawn ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-400'}`}>{p.withdrawn ? 'ÇEKİLDİ' : 'ÇEKİL'}</button><button title="Bu turlarda oynamayacak (eşleştirilmez, 0 puan - C.04.2 madde 3.3)" onClick={async()=> { const r = await Swal.fire({ title: `${p.name}: oynamayacağı turlar`, input: 'text', inputValue: (p.absentRounds||[]).join(','), inputPlaceholder: 'örn: 3,4 (boş = yok)', showCancelButton: true, confirmButtonText: 'Kaydet' }); if (r.isConfirmed) { const arr = String(r.value||'').split(/[,\s]+/).map(Number).filter(n => Number.isInteger(n) && n > 0); await updateDoc(doc(db,"players",p.id), { absentRounds: arr }); } }} className={`mr-2 text-[9px] font-black px-2 py-1 rounded-lg ${(p.absentRounds||[]).length ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-400'}`}>{(p.absentRounds||[]).length ? `TUR: ${p.absentRounds.join(',')}` : 'TUR'}</button></td>
+                                <td className="p-4 text-center"><button title={p.withdrawn ? "Geri al" : "Turnuvadan çıkar (eşleştirilmez, oynadığı turlar korunur)"} onClick={() => handleTogglePlayer(p)} className={`text-[9px] font-black px-3 py-2 rounded-lg ${p.withdrawn ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-red-500 hover:text-white'}`}>{p.withdrawn ? 'ÇIKARILDI · GERİ AL' : 'OYUNCUYU ÇIKAR'}</button></td>
                             </tr>
                         ))}
                     </tbody>

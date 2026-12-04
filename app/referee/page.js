@@ -122,11 +122,11 @@ export default function RefereePage() {
     } catch (error) { console.error(error); }
   };
 
-const handleResult = async (m, score, wName) => {
+const handleResult = async (m, score, wName, forfeit = false) => {
   if (!isSystemActive) return Swal.fire("Hata", "Sistem kapalı!", "error");
 
   const res = await Swal.fire({ 
-    title: score === "0.5-0.5" ? "Berabere mi?" : `${wName} Kazandı mı?`, 
+    title: forfeit ? (score === "0-0" ? "İkisi de gelmedi mi? (çift hükmen)" : `${score === "1-0" ? m.p2 : m.p1} gelmedi, ${wName} hükmen galip sayılsın mı?`) : (score === "0.5-0.5" ? "Berabere mi?" : `${wName} Kazandı mı?`), 
     icon: 'question', 
     showCancelButton: true, 
     background: '#0f172a', 
@@ -140,6 +140,7 @@ const handleResult = async (m, score, wName) => {
       await submitMatchResult({
         match: m,
         score: score,
+        forfeit: forfeit,
         refereeName: refereePermissions.name,
         refereeId: auth.currentUser.uid,
         details: details
