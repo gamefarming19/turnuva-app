@@ -222,6 +222,31 @@ const handleResult = async (m, score, wName, forfeit = false) => {
                     <button onClick={() => giveWarning(m.id, "p2_warnings", m.p2)} className="bg-amber-500/10 text-amber-500 px-6 py-2.5 rounded-full text-[10px] font-black border border-amber-500/20 active:bg-amber-500 transition-all uppercase italic">İHTAR ({m.p2_warnings || 0})</button>
                   </div>
                 </div>
+                {/* HAKEM KARTI ÜZERİNDEN DİNAMİK VERİ GİRİŞİ (KOORDİNATÖRÜN TANIMLADIĞI ALANLAR) */}
+                {selectedT?.customFields?.length > 0 && (
+                  <div className="mt-8 pt-6 border-t border-slate-800 space-y-3">
+                    {selectedT.customFields.map((f, fIdx) => (
+                      <div key={fIdx} className="flex items-center justify-between gap-3">
+                        <input
+                          type="number"
+                          placeholder="0"
+                          defaultValue={m.details?.[`p1_${f.label}`] ?? ""}
+                          onBlur={(e) => updateDoc(doc(db, "matches", m.id), { [`details.p1_${f.label}`]: e.target.value })}
+                          className="w-20 bg-slate-950 border border-slate-700 rounded-2xl py-2.5 text-center font-black text-white outline-none focus:border-indigo-500"
+                        />
+                        <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider truncate flex-1 text-center">{f.label}</span>
+                        <input
+                          type="number"
+                          placeholder="0"
+                          defaultValue={m.details?.[`p2_${f.label}`] ?? ""}
+                          onBlur={(e) => updateDoc(doc(db, "matches", m.id), { [`details.p2_${f.label}`]: e.target.value })}
+                          className="w-20 bg-slate-950 border border-slate-700 rounded-2xl py-2.5 text-center font-black text-white outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <button onClick={() => setSelectedMatch(m)} className="w-full mt-12 bg-indigo-600 hover:bg-indigo-500 text-white py-6 rounded-[2.5rem] font-black text-sm tracking-[0.2em] shadow-2xl flex items-center justify-center gap-3"><Edit3 size={20}/> SONUÇ GİRİŞİ</button>
               </div>
             ))}
