@@ -43,30 +43,17 @@ function ResultModalContent({
         )}
 
         {!isBye && customFields?.length > 0 && (
-          <div className="grid grid-cols-2 gap-10 mb-12">
-            {['p1', 'p2'].map((playerKey) => (
-              <div key={playerKey} className="space-y-6">
-                <p className="text-[11px] font-black text-slate-400 uppercase tracking-tighter truncate px-2">
-                  {playerKey === 'p1' ? match.p1 : match.p2}
-                </p>
-                <div className="space-y-4">
-                  {customFields.map((field, idx) => (
-                    <div key={idx} className="text-left">
-                      <label className="text-[8px] font-black text-slate-500 ml-3 mb-1 block uppercase tracking-widest">
-                        {field.label}
-                      </label>
-                      <input 
-                        type="number" 
-                        className="w-full bg-slate-900/50 border border-white/5 p-4 rounded-2xl font-black text-white outline-none focus:border-indigo-500 transition-all text-center"
-                        placeholder="0"
-                        value={details[`${playerKey}_${field.label}`] || ""}
-                        onChange={(e) => setDetails(prev => ({...prev, [`${playerKey}_${field.label}`]: e.target.value}))}
-                      />
-                    </div>
-                  ))}
+          <div className="mb-8 bg-slate-900/60 border border-white/10 rounded-3xl p-5 space-y-3">
+            <p className="text-[9px] font-black text-indigo-400 uppercase tracking-widest text-center">Maç Kartı Dinamik Verileri (Bilgi)</p>
+            <div className="space-y-2">
+              {customFields.map((field, idx) => (
+                <div key={idx} className="flex items-center justify-between text-xs font-black text-white bg-white/5 px-4 py-2 rounded-xl">
+                  <span className="w-12 text-center text-indigo-300">{details[`p1_${field.label}`] || 0}</span>
+                  <span className="text-[10px] text-slate-400 uppercase tracking-wider">{field.label}</span>
+                  <span className="w-12 text-center text-indigo-300">{details[`p2_${field.label}`] || 0}</span>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
 
