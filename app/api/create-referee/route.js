@@ -10,7 +10,7 @@ const db = admin.firestore();
 export async function POST(req) {
   try {
     const caller = await requireUser(req, ["admin", "superadmin"]);
-    const { email, password, name, phone } = await req.json();
+    const { email, password, name, phone, importBatchId } = await req.json();
     const ownerUid = caller.uid; // istemciden gelen değere güvenilmez
     const userRecord = await auth.createUser({
       email,
@@ -26,6 +26,8 @@ await db.collection("users").doc(userRecord.uid).set({
   assignedTournaments: [],
   tournamentTables: {},
   phone: phone || "",
+  // toplu aktarımı geri alabilmek için
+  ...(typeof importBatchId === "string" && /^imp_\d+$/.test(importBatchId) ? { importBatchId } : {}),
   status: "active",
   isTemporaryPassword: true, // 👈 BU SATIR MUTLAKA OLMALI
   createdAt: admin.firestore.FieldValue.serverTimestamp(),

@@ -19,13 +19,15 @@ import {
   Trash2,
   MessageSquare,
   Key,
-  Lock,
-  Database
+  Lock
 } from "lucide-react";
 
 import * as XLSX from "xlsx";
 import Swal from "sweetalert2";
 import { authFetch } from "@/lib/authFetch";
+import { sheetsFromWorkbook, decodeText, parseDelimited, pasteToAoa } from "@/lib/playerImport";
+import { keepLongNumbers } from "@/lib/refereeImport";
+import RefereeImportWizard from "./RefereeImportWizard";
 
 export default function RefereeManagement({
   user,
@@ -46,17 +48,10 @@ export default function RefereeManagement({
     phone: ""
   });
 
-  // Excel Wizard
-  const [showWizard, setShowWizard] = useState(false);
-  const [excelRows, setExcelRows] = useState([]);
-  const [headers, setHeaders] = useState([]);
-
-  const [mapping, setMapping] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    password: ""
-  });
+  // Aktarım sihirbazı
+  const [wizard, setWizard] = useState(null); // { fileName, sheets }
+  const [showPaste, setShowPaste] = useState(false);
+  const [pasteText, setPasteText] = useState("");
 
   // Liste görünümü
   const [showAdd, setShowAdd] = useState(false);
@@ -99,14 +94,16 @@ export default function RefereeManagement({
     name,
     email,
     password,
-    phone
+    phone,
+    importBatchId
   ) => {
 
     const res = await authFetch("/api/create-referee", {
       name,
       email,
       password,
-      phone: phone || ""
+      phone: phone || "",
+      importBatchId
     });
 
     const data = await res.json();
@@ -186,162 +183,106 @@ export default function RefereeManagement({
   };
 
   // =========================================================
-  // EXCEL FILE SELECT
+  // EXCEL / YAPIŞTIRMA İLE AKTARIM
   // =========================================================
 
-  const handleFileSelect = (e) => {
-
-    // Demo block
+  const demoBlocked = () => {
     if (isDemo) {
-      return Swal.fire(
-        "Kilitli Özellik",
-        "Excel yükleme sadece PRO sürüm içindir.",
-        "warning"
-      );
+      Swal.fire("Kilitli Özellik", "Toplu hakem yükleme sadece PRO sürüm içindir.", "warning");
     }
+    return isDemo;
+  };
 
-    const file = e.target.files[0];
+  const openWizard = (fileName, sheets) => {
+    if (!sheets.length) {
+      return Swal.fire("Veri bulunamadı", "Dosyada okunabilir satır yok.", "warning");
+    }
+    setWizard({ fileName, sheets });
+  };
 
-    // File selected?
-    if (!file) return;
+  const handleFileSelect = (e) => {
+    const input = e.target;
+    const file = input.files[0];
+    if (!file || demoBlocked()) return;
 
+    const isText = /\.(csv|txt|tsv)$/i.test(file.name);
     const reader = new FileReader();
 
     reader.onload = (evt) => {
-
-      const bstr = evt.target.result;
-
-      const wb = XLSX.read(bstr, {
-        type: "binary"
-      });
-
-      const ws = wb.Sheets[wb.SheetNames[0]];
-
-      const data = XLSX.utils.sheet_to_json(ws);
-
-      if (data.length > 0) {
-
-        setExcelRows(data);
-
-        setHeaders(
-          Object.keys(data[0])
+      try {
+        const bytes = new Uint8Array(evt.target.result);
+        openWizard(
+          file.name,
+          isText
+            ? sheetsFromWorkbookText(bytes)
+            : sheetsFromWorkbook(XLSX, keepLongNumbers(XLSX.read(bytes, { type: "array" })))
         );
-
-        setShowWizard(true);
+      } catch (err) {
+        console.error(err);
+        Swal.fire("Dosya okunamadı", "Dosya bozuk veya desteklenmeyen bir biçimde olabilir.", "error");
       }
-
-      e.target.value = null;
     };
 
-    reader.readAsBinaryString(file);
+    reader.readAsArrayBuffer(file);
+    input.value = "";
   };
 
-  // =========================================================
-  // FINALIZE IMPORT
-  // =========================================================
+  const sheetsFromWorkbookText = (bytes) => {
+    const aoa = parseDelimited(decodeText(bytes));
+    return aoa.length ? [{ name: "Metin", aoa, rowOffset: 0 }] : [];
+  };
 
-  const finalizeImport = async () => {
+  const submitPaste = () => {
+    const aoa = pasteToAoa(pasteText);
+    if (!aoa.length) return Swal.fire("Boş", "Yapıştırılan metinde satır yok.", "warning");
+    setShowPaste(false);
+    openWizard("Yapıştırılan veri", [{ name: "Yapıştırma", aoa, rowOffset: 0 }]);
+  };
 
-    if (!mapping.name || !mapping.email) {
-      return Swal.fire(
-        "Hata",
-        "Lütfen İSİM ve EMAIL sütunlarını eşleştirin.",
-        "error"
-      );
-    }
+  // Son toplu aktarımda eklenen hakemler
+  const lastBatchId = referees
+    .map(r => r.importBatchId)
+    .filter(Boolean)
+    .sort()
+    .pop();
+
+  const lastBatch = referees.filter(r => lastBatchId && r.importBatchId === lastBatchId);
+
+  const undoLastImport = async () => {
+    const targets = [...lastBatch];
+
+    const ok = await Swal.fire({
+      title: "Son aktarım geri alınsın mı?",
+      text: `${targets.length} hakem, giriş hesapları ve turnuva atamalarıyla birlikte silinecek.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#ef4444",
+      confirmButtonText: "Geri al",
+      cancelButtonText: "Vazgeç"
+    });
+    if (!ok.isConfirmed) return;
 
     Swal.fire({
-      title: "İşlem Başladı",
-      text: "Hakemler kontrol ediliyor...",
+      title: "Siliniyor...",
       allowOutsideClick: false,
       didOpen: () => Swal.showLoading()
     });
 
-    let successCount = 0;
-    let skippedCount = 0;
-    let failedCount = 0;
-    let lastError = "";
-
-    for (const row of excelRows) {
-
-      const name = row[mapping.name];
-
-      const email = String(
-        row[mapping.email] || ""
-      ).trim();
-
-      const phone = mapping.phone
-        ? String(row[mapping.phone] || "")
-        : "";
-
-      const pass = mapping.password
-        ? String(row[mapping.password] || "")
-        : "123456";
-
-      // Empty row check
-      if (!name || !email) {
-        continue;
-      }
-
+    let failed = 0;
+    for (const r of targets) {
       try {
-
-        await callCreateRefAPI(
-          String(name),
-          email,
-          pass,
-          phone
-        );
-
-        successCount++;
-
-      } catch (e) {
-
-        const errMsg = e.message.toLowerCase();
-
-        // Duplicate user check
-        if (
-          errMsg.includes("already") ||
-          errMsg.includes("use") ||
-          errMsg.includes("kayıtlı")
-        ) {
-
-          skippedCount++;
-
-        } else {
-
-          failedCount++;
-          lastError = e.message;
-
-          console.error(
-            "Import Error:",
-            e.message
-          );
-
-        }
+        const res = await authFetch("/api/delete-user", { uid: r.id });
+        if (!res.ok) failed++;
+      } catch {
+        failed++;
       }
     }
 
-    setShowWizard(false);
-
-    Swal.fire({
-      title: "İşlem Tamamlandı",
-      html: `
-        <div style="text-align:center">
-          <p style="color:#10b981;font-weight:bold;">
-            ✅ ${successCount} hakem eklendi
-          </p>
-
-          <p style="color:#f59e0b;font-weight:bold;">
-            ℹ️ ${skippedCount} hakem zaten kayıtlı
-          </p>
-        </div>
-      `,
-      footer: failedCount
-        ? `${failedCount} satır eklenemedi. Son hata: ${lastError.replace(/[<>&]/g, "")}`
-        : undefined,
-      icon: successCount > 0 ? "success" : failedCount ? "error" : "info",
-      confirmButtonColor: "#4f46e5"
-    });
+    Swal.fire(
+      failed ? "Kısmen geri alındı" : "Geri alındı",
+      failed ? `${failed} hakem silinemedi.` : "",
+      failed ? "warning" : "success"
+    );
   };
 
   // =========================================================
@@ -630,84 +571,42 @@ export default function RefereeManagement({
     <div className="max-w-7xl animate-in fade-in p-2">
 
       {/* ===================================================== */}
-      {/* EXCEL WIZARD */}
+      {/* AKTARIM SİHİRBAZI */}
       {/* ===================================================== */}
 
-      {showWizard && (
+      {wizard && (
+        <RefereeImportWizard
+          fileName={wizard.fileName}
+          sheets={wizard.sheets}
+          existing={referees}
+          createReferee={callCreateRefAPI}
+          onClose={() => setWizard(null)}
+        />
+      )}
 
-        <div className="fixed inset-0 bg-slate-950/95 backdrop-blur-xl z-[600] flex items-center justify-center p-4">
-
-          <div className="bg-white w-full max-w-xl rounded-[3rem] p-10 shadow-2xl">
-
-            <h3 className="text-xl font-black mb-6 flex items-center gap-2 uppercase tracking-tight text-slate-800">
-              <Database className="text-indigo-600" />
-              Sütun Eşleştirme
-            </h3>
-
-            <div className="grid grid-cols-1 gap-3 mb-8">
-
-              {["name", "email", "phone", "password"].map(field => (
-
-                <div
-                  key={field}
-                  className="flex items-center gap-4 bg-slate-50 p-3 rounded-2xl"
-                >
-
-                  <label className="w-24 text-[10px] font-black text-slate-400 uppercase">
-
-                    {field === "name"
-                      ? "İSİM"
-                      : field}
-
-                  </label>
-
-                  <select
-                    className="flex-1 p-2 bg-white rounded-xl text-xs font-bold outline-none border border-slate-200"
-                    onChange={(e) =>
-                      setMapping({
-                        ...mapping,
-                        [field]: e.target.value
-                      })
-                    }
-                  >
-
-                    <option value="">
-                      --- Excel Sütunu ---
-                    </option>
-
-                    {headers.map(h => (
-                      <option
-                        key={h}
-                        value={h}
-                      >
-                        {h}
-                      </option>
-                    ))}
-
-                  </select>
-                </div>
-              ))}
-
-            </div>
-
-            <div className="flex gap-2">
-
-              <button
-                onClick={finalizeImport}
-                className="flex-1 bg-indigo-600 text-white py-4 rounded-2xl font-black uppercase text-xs shadow-lg shadow-indigo-100"
-              >
-                AKTARIMI BAŞLAT
+      {showPaste && (
+        <div className="fixed inset-0 bg-slate-950/95 z-[600] flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-2xl rounded-3xl p-6 shadow-2xl text-left text-slate-800">
+            <h3 className="text-xl font-black mb-2">Excel&apos;den Yapıştır</h3>
+            <p className="text-sm text-slate-600 mb-3">
+              Excel&apos;de hücreleri kopyalayıp buraya yapıştırın. Başlık satırı varsa onunla birlikte kopyalayın.
+            </p>
+            <textarea
+              aria-label="Yapıştırılacak veri"
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+              rows={10}
+              placeholder={"Ad Soyad\tE-posta\tTelefon"}
+              className="w-full p-3 bg-slate-50 rounded-xl text-xs font-mono border border-slate-300 outline-none"
+            />
+            <div className="flex gap-3 mt-4">
+              <button onClick={submitPaste} className="flex-1 h-11 rounded-xl bg-slate-900 text-white font-bold">
+                Önizle
               </button>
-
-              <button
-                onClick={() => setShowWizard(false)}
-                className="px-6 bg-slate-100 text-slate-400 py-4 rounded-2xl font-bold uppercase text-[10px]"
-              >
-                İPTAL
+              <button onClick={() => setShowPaste(false)} className="px-6 h-11 rounded-xl bg-slate-100 text-slate-600 font-bold">
+                Vazgeç
               </button>
-
             </div>
-
           </div>
         </div>
       )}
@@ -737,12 +636,32 @@ export default function RefereeManagement({
             }`}
           >
             <FileSpreadsheet size={18} />
-            Excel listesi yükle
+            Excel sihirbazı
             {isDemo && <Lock size={14} />}
             {!isDemo && (
-              <input type="file" className="hidden" onChange={handleFileSelect} />
+              <input type="file" accept=".xlsx,.xls,.csv,.tsv,.txt" className="hidden" onChange={handleFileSelect} />
             )}
           </label>
+
+          <button
+            onClick={() => {
+              if (demoBlocked()) return;
+              setPasteText("");
+              setShowPaste(true);
+            }}
+            className="h-11 px-4 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-sm font-bold"
+          >
+            Excel&apos;den yapıştır
+          </button>
+
+          {lastBatch.length > 0 && (
+            <button
+              onClick={undoLastImport}
+              className="h-11 px-4 rounded-xl bg-amber-50 text-amber-800 text-sm font-bold"
+            >
+              Son aktarımı geri al ({lastBatch.length})
+            </button>
+          )}
 
           <button
             onClick={() => setShowAdd(!showAdd)}
