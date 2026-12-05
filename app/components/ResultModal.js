@@ -134,10 +134,22 @@ function ResultModalContent({
                     <span className="truncate text-right text-indigo-300" title={match.p2}>{match.p2}</span>
                   </div>
                   {customFields.map((field, idx) => (
-                    <div key={idx} className="grid grid-cols-3 items-center text-xs font-black text-white bg-white/5 px-3 py-2 rounded-xl">
-                      <span className="text-left text-indigo-300">{details?.[`p1_${field.label}`] ?? match?.details?.[`p1_${field.label}`] ?? 0}</span>
+                    <div key={idx} className="grid grid-cols-3 items-center gap-2 text-xs font-black text-white bg-white/5 px-3 py-2 rounded-xl">
+                      <input
+                        type="number"
+                        placeholder="0"
+                        value={details?.[`p1_${field.label}`] ?? match?.details?.[`p1_${field.label}`] ?? ""}
+                        onChange={(e) => setDetails((prev) => ({ ...prev, [`p1_${field.label}`]: e.target.value }))}
+                        className="w-16 bg-slate-950/70 border border-white/10 rounded-lg py-1.5 text-center font-black text-indigo-300 outline-none focus:border-indigo-500"
+                      />
                       <span className="text-center text-[10px] text-slate-400 uppercase tracking-wider truncate">{field.label}</span>
-                      <span className="text-right text-indigo-300">{details?.[`p2_${field.label}`] ?? match?.details?.[`p2_${field.label}`] ?? 0}</span>
+                      <input
+                        type="number"
+                        placeholder="0"
+                        value={details?.[`p2_${field.label}`] ?? match?.details?.[`p2_${field.label}`] ?? ""}
+                        onChange={(e) => setDetails((prev) => ({ ...prev, [`p2_${field.label}`]: e.target.value }))}
+                        className="w-16 ml-auto bg-slate-950/70 border border-white/10 rounded-lg py-1.5 text-center font-black text-indigo-300 outline-none focus:border-indigo-500"
+                      />
                     </div>
                   ))}
                 </div>
