@@ -1,19 +1,12 @@
 import { NextResponse } from "next/server";
 import admin from "firebase-admin";
-
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert({
-      projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-    }),
-  });
-}
+import { requireUser, requireOwnReferee, errorResponse } from "@/lib/serverAuth";
 
 export async function POST(req) {
   try {
+    const caller = await requireUser(req, ["admin", "superadmin"]);
     const { uid, newPassword } = await req.json();
+    await requireOwnReferee(caller, uid);
 
     // 1. Firebase Authentication üzerindeki gerçek şifreyi güncelle 🔑
     await admin.auth().updateUser(uid, {
@@ -28,6 +21,6 @@ export async function POST(req) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return errorResponse(error);
   }
 }

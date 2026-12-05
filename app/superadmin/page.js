@@ -9,6 +9,7 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { ShieldAlert, CheckCircle, XCircle, Clock, Trash2, LogOut, UserCircle } from "lucide-react";
 import Swal from "sweetalert2";
+import { authFetch } from "@/lib/authFetch";
 
 export default function SuperAdminPage() {
   const [coordinators, setCoordinators] = useState([]);
@@ -126,10 +127,7 @@ const deleteCoordinator = async (uid, name) => {
       });
       
       try {
-        const res = await fetch('/api/delete-coordinator', {
-          method: 'POST',
-          body: JSON.stringify({ uid }) 
-        });
+        const res = await authFetch('/api/delete-coordinator', { uid });
 
         if (res.ok) {
           Swal.fire("Sistem Temizlendi!", "Koordinatör ve tüm verileri silindi.", "success");
@@ -158,13 +156,12 @@ const handleWipeSystem = async () => {
       Swal.fire({ title: 'Fabrika Ayarlarına Dönülüyor...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
       
       try {
-        const res = await fetch('/api/wipe-system', {
-          method: 'POST',
-          body: JSON.stringify({ myUid: auth.currentUser.uid })
-        });
+        const res = await authFetch('/api/wipe-system', {});
 
         if (res.ok) {
           Swal.fire("Sistem Sıfırlandı!", "Pırıl pırıl bir başlangıç yapabilirsiniz.", "success");
+        } else {
+          throw new Error("API hatası oluştu.");
         }
       } catch (e) {
         Swal.fire("Hata", "Sıfırlama başarısız.", "error");
