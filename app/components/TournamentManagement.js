@@ -68,17 +68,6 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
   const handleSystemChange = async (e) => {
     const value = e.target.value;
     if (value === standingsSystem) return;
-    if (value === 'berger') {
-      const r = await Swal.fire({
-        title: "Döner sistem henüz tamamlanmadı",
-        text: "Seçersen yalnızca sıralama kuralı (DE › SB › WIN › Kura) değişir. Eşleştirme İsviçre sistemiyle devam eder. Devam edilsin mi?",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "Yine de seç",
-        cancelButtonText: "Vazgeç"
-      });
-      if (!r.isConfirmed) return;
-    }
     try {
       await updateDoc(doc(db, "tournaments", selectedT.id), { system: value });
       setSelectedT?.({ ...selectedT, system: value });
@@ -356,14 +345,9 @@ const exportMatchesToExcel = () => {
                         <option value="berger">Döner sistem (Berger)</option>
                     </select>
                 </div>
-                {standingsSystem === 'berger' && (
-                    <div className="mb-6 p-5 rounded-3xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
-                        ⚠️ Döner sistem henüz tamamlanmadı. Şu an yalnızca sıralama kuralı (DE › SB › WIN › Kura) uygulanıyor; eşleştirme İsviçre sistemiyle yapılmaya devam ediyor.
-                    </div>
-                )}
                 {standingsSystem === 'swiss' && players.length > 0 && players.length < 10 && (
                     <div className="mb-6 p-4 rounded-3xl bg-slate-50 border border-slate-200 text-slate-500 text-[11px] font-bold">
-                        ℹ️ TAZOF&apos;a göre 10&apos;dan az sporcuda Döner sistem uygulanır. Bu özellik henüz tamamlanmadığı için İsviçre sistemi kullanılıyor.
+                        ℹ️ TAZOF&apos;a göre 10&apos;dan az sporcuda Döner (Berger) sistem önerilir; sağdaki listeden seçebilirsiniz.
                     </div>
                 )}
                 {drawGroups.length > 0 && (
