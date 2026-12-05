@@ -16,6 +16,7 @@ import PlayerRegistration from "./PlayerRegistration";
 import TournamentPairings from "./TournamentPairings";
 import SpectatorSettings from "./SpectatorSettings";
 import { runProfessionalSwiss } from "../swiss/pairingEngine";
+import { runBergerPairing } from "../berger/bergerEngine";
 import { submitMatchResult } from "../swiss/matchActions";
 import { withdrawPlayer, reinstatePlayer } from "../swiss/withdrawActions";
 import { computeStandings, resolveSystem, findDrawGroups } from "../swiss/standings";
@@ -134,7 +135,11 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
       }
     }
 
-    runProfessionalSwiss(selectedT, players, pairingStandings, matches);
+    if (standingsSystem === 'berger') {
+      runBergerPairing(selectedT);
+    } else {
+      runProfessionalSwiss(selectedT, players, pairingStandings, matches);
+    }
   };
   // --- OYUNCUYU ÇIKAR / GERİ AL (gelmeyen veya çekilen sporcu) ---
   const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -348,7 +353,7 @@ const exportMatchesToExcel = () => {
                     </span>
                     <select value={standingsSystem} onChange={handleSystemChange} className="text-[10px] font-black uppercase px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600">
                         <option value="swiss">İsviçre sistemi</option>
-                        <option value="berger">Döner sistem (tamamlanmadı)</option>
+                        <option value="berger">Döner sistem (Berger)</option>
                     </select>
                 </div>
                 {standingsSystem === 'berger' && (
