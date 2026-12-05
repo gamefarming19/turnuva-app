@@ -247,7 +247,7 @@ const handleResult = async (m, score, wName, forfeit = false) => {
                   </div>
                 )}
 
-                <button onClick={() => setSelectedMatch(m)} className="w-full mt-12 bg-indigo-600 hover:bg-indigo-500 text-white py-6 rounded-[2.5rem] font-black text-sm tracking-[0.2em] shadow-2xl flex items-center justify-center gap-3"><Edit3 size={20}/> SONUÇ GİRİŞİ</button>
+                <button onClick={() => { setDetails(m.details || {}); setSelectedMatch(m); }} className="w-full mt-12 bg-indigo-600 hover:bg-indigo-500 text-white py-6 rounded-[2.5rem] font-black text-sm tracking-[0.2em] shadow-2xl flex items-center justify-center gap-3"><Edit3 size={20}/> SONUÇ GİRİŞİ</button>
               </div>
             ))}
           </div>

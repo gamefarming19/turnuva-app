@@ -244,31 +244,6 @@ const resetAllMatches = async () => {
                       <div className={`px-3 py-1.5 rounded-full text-[10px] shrink-0 font-black text-white transition-all ${m.round !== lastRound ? 'bg-slate-500' : m.status==='pending' ? 'bg-blue-600 group-hover:bg-[#F07D1D] shadow' : 'bg-[#F07D1D] shadow'}`}>{m.status==='pending' ? (m.round === lastRound ? 'GİRİŞ' : '—') : (m.forfeit ? `${m.result} (H)` : m.result)}</div>
                       <div className="flex-1 min-w-0 text-right"><span className="text-[8px] text-indigo-500 block mb-1 uppercase opacity-50">B.NO: {m.p2_bNo}</span><span className="truncate block text-sm tracking-tighter uppercase font-black" title={m.p2}>{m.p2}</span></div>
                   </div>
-
-                  {/* KART ÜZERİNDEN HIZLI DİNAMİK VERİ GİRİŞİ (KOORDİNATÖRÜN TANIMLADIĞI ALANLAR) */}
-                  {!(m.isBye || m.p2_id === "BYE") && selectedT?.customFields?.length > 0 && m.round === lastRound && m.status === 'pending' && (
-                    <div onClick={(e) => e.stopPropagation()} className="mt-3 pt-2.5 border-t border-slate-100 space-y-1.5">
-                      {selectedT.customFields.map((f, idx) => (
-                        <div key={idx} className="flex items-center justify-between gap-2 text-[10px]">
-                          <input
-                            type="number"
-                            placeholder="0"
-                            defaultValue={m.details?.[`p1_${f.label}`] ?? ""}
-                            onBlur={(e) => updateDoc(doc(db, "matches", m.id), { [`details.p1_${f.label}`]: e.target.value })}
-                            className="w-12 bg-slate-50 border border-slate-200 rounded-lg py-1 text-center font-black text-slate-700 outline-none focus:border-indigo-500"
-                          />
-                          <span className="text-[9px] font-black text-slate-400 uppercase tracking-wider truncate flex-1 text-center">{f.label}</span>
-                          <input
-                            type="number"
-                            placeholder="0"
-                            defaultValue={m.details?.[`p2_${f.label}`] ?? ""}
-                            onBlur={(e) => updateDoc(doc(db, "matches", m.id), { [`details.p2_${f.label}`]: e.target.value })}
-                            className="w-12 bg-slate-50 border border-slate-200 rounded-lg py-1 text-center font-black text-slate-700 outline-none focus:border-indigo-500"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
               </div>
           ))}
       </div>

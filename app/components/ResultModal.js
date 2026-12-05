@@ -48,9 +48,9 @@ function ResultModalContent({
             <div className="space-y-2">
               {customFields.map((field, idx) => (
                 <div key={idx} className="flex items-center justify-between text-xs font-black text-white bg-white/5 px-4 py-2 rounded-xl">
-                  <span className="w-12 text-center text-indigo-300">{details[`p1_${field.label}`] || 0}</span>
+                  <span className="w-12 text-center text-indigo-300">{details?.[`p1_${field.label}`] ?? match?.details?.[`p1_${field.label}`] ?? 0}</span>
                   <span className="text-[10px] text-slate-400 uppercase tracking-wider">{field.label}</span>
-                  <span className="w-12 text-center text-indigo-300">{details[`p2_${field.label}`] || 0}</span>
+                  <span className="w-12 text-center text-indigo-300">{details?.[`p2_${field.label}`] ?? match?.details?.[`p2_${field.label}`] ?? 0}</span>
                 </div>
               ))}
             </div>
