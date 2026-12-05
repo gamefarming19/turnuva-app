@@ -386,9 +386,9 @@ const exportMatchesToExcel = () => {
  </div>
 
       <div className="min-h-[600px]">
-        {activeSubTab === 'standings' && (
-            <div className="bg-white p-10 rounded-[4rem] shadow-sm border border-slate-100 animate-in fade-in">
-                <div className="mb-6 flex flex-wrap items-center gap-3">
+        {(activeSubTab === 'standings' || activeSubTab === 'pairings') && (
+            <div className="mb-6 bg-white px-8 py-6 rounded-[2.5rem] shadow-sm border border-slate-100">
+                <div className="flex flex-wrap items-center gap-3">
                     <span className="inline-block text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-xl bg-slate-900 text-white">
                         {standingsSystem === 'berger'
                             ? 'Eşitlik bozma: Döner sistem · DE › SB › WIN › Kura'
@@ -406,10 +406,14 @@ const exportMatchesToExcel = () => {
                     </select>
                 </div>
                 {standingsSystem === 'swiss' && players.length > 0 && players.length < 10 && (
-                    <div className="mb-6 p-4 rounded-3xl bg-slate-50 border border-slate-200 text-slate-500 text-[11px] font-bold">
+                    <div className="mt-4 p-4 rounded-3xl bg-slate-50 border border-slate-200 text-slate-500 text-[11px] font-bold">
                         ℹ️ 10&apos;dan az sporcuda Döner (Berger) sistem önerilir; sağdaki listeden seçebilirsiniz.
                     </div>
                 )}
+            </div>
+        )}
+        {activeSubTab === 'standings' && (
+            <div className="bg-white p-10 rounded-[4rem] shadow-sm border border-slate-100 animate-in fade-in">
                 {drawGroups.length > 0 && (
                     <div className="mb-6 p-5 rounded-3xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
                         ⚠️ Tüm ölçütlerde eşitlik sürüyor, kura çekilmeli: {drawGroups.map(g => `${g.from}-${g.to}. sıra (${g.players.map(x => x.name).join(', ')})`).join(' · ')}
