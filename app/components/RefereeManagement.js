@@ -19,7 +19,8 @@ import {
   Trash2,
   MessageSquare,
   Key,
-  Lock
+  Lock,
+  Pencil
 } from "lucide-react";
 
 import * as XLSX from "xlsx";
@@ -52,6 +53,10 @@ export default function RefereeManagement({
   const [wizard, setWizard] = useState(null); // { fileName, sheets }
   const [showPaste, setShowPaste] = useState(false);
   const [pasteText, setPasteText] = useState("");
+
+  // Düzenlenen hakem bilgileri
+  const [editForm, setEditForm] = useState(null); // { id, name, email, phone }
+  const [saving, setSaving] = useState(false);
 
   // Liste görünümü
   const [showAdd, setShowAdd] = useState(false);
@@ -248,16 +253,36 @@ export default function RefereeManagement({
 
   const lastBatch = referees.filter(r => lastBatchId && r.importBatchId === lastBatchId);
 
-  const undoLastImport = async () => {
-    const targets = [...lastBatch];
+  const undoLastImport = () =>
+    deleteMany(
+      [...lastBatch],
+      "Son aktarım geri alınsın mı?"
+    );
+
+  // =========================================================
+  // TOPLU SİLME
+  // =========================================================
+
+  // typeToConfirm: yanlışlıkla silmeyi önlemek için "SİL" yazdırır
+  const deleteMany = async (targets, title, typeToConfirm = false) => {
+    if (!targets.length) return;
 
     const ok = await Swal.fire({
-      title: "Son aktarım geri alınsın mı?",
-      text: `${targets.length} hakem, giriş hesapları ve turnuva atamalarıyla birlikte silinecek.`,
+      title,
+      text:
+        `${targets.length} hakem, giriş hesapları ve turnuva atamalarıyla birlikte kalıcı olarak silinecek.` +
+        (typeToConfirm ? " Onaylamak için SİL yazın." : ""),
       icon: "warning",
+      input: typeToConfirm ? "text" : undefined,
+      inputValidator: typeToConfirm
+        ? (v) =>
+            String(v).trim().toLocaleUpperCase("tr") === "SİL"
+              ? undefined
+              : "Onay için SİL yazın."
+        : undefined,
       showCancelButton: true,
       confirmButtonColor: "#ef4444",
-      confirmButtonText: "Geri al",
+      confirmButtonText: "Sil",
       cancelButtonText: "Vazgeç"
     });
     if (!ok.isConfirmed) return;
@@ -265,24 +290,77 @@ export default function RefereeManagement({
     Swal.fire({
       title: "Siliniyor...",
       allowOutsideClick: false,
+      allowEscapeKey: false,
       didOpen: () => Swal.showLoading()
     });
 
-    let failed = 0;
+    let deleted = 0;
+    let lastError = "";
+
     for (const r of targets) {
+      Swal.update({ title: `Siliniyor... ${deleted + 1} / ${targets.length}` });
+      Swal.showLoading();
+
       try {
         const res = await authFetch("/api/delete-user", { uid: r.id });
-        if (!res.ok) failed++;
-      } catch {
-        failed++;
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || "API Hatası");
+        }
+        deleted++;
+      } catch (e) {
+        lastError = e.message;
       }
     }
 
+    setSelectedIds([]);
+
+    const failed = targets.length - deleted;
+
     Swal.fire(
-      failed ? "Kısmen geri alındı" : "Geri alındı",
-      failed ? `${failed} hakem silinemedi.` : "",
+      failed ? "Bazıları silinemedi" : "Silindi",
+      failed
+        ? `${deleted} hakem silindi, ${failed} hakem silinemedi. Son hata: ${lastError}`
+        : `${deleted} hakem silindi.`,
       failed ? "warning" : "success"
     );
+  };
+
+  // =========================================================
+  // HAKEM BİLGİSİ GÜNCELLEME
+  // =========================================================
+
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+
+    try {
+      const res = await authFetch("/api/update-referee", {
+        uid: editForm.id,
+        name: editForm.name,
+        email: editForm.email,
+        phone: editForm.phone
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "API Hatası");
+      }
+
+      setEditForm(null);
+
+      Swal.fire({
+        title: "Güncellendi",
+        icon: "success",
+        timer: 900,
+        showConfirmButton: false
+      });
+
+    } catch (err) {
+      Swal.fire("Hata", err.message, "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   // =========================================================
@@ -663,6 +741,15 @@ export default function RefereeManagement({
             </button>
           )}
 
+          {referees.length > 0 && (
+            <button
+              onClick={() => deleteMany([...referees], "TÜM hakemler silinsin mi?", true)}
+              className="h-11 px-4 flex items-center gap-2 rounded-xl border border-rose-300 bg-white text-rose-700 text-sm font-bold"
+            >
+              <Trash2 size={16} /> Tüm hakemleri sil
+            </button>
+          )}
+
           <button
             onClick={() => setShowAdd(!showAdd)}
             aria-expanded={showAdd}
@@ -766,6 +853,18 @@ export default function RefereeManagement({
 
           <button onClick={() => bulkUpdate({ status: "active" })} className="h-11 px-3 rounded-lg bg-white text-slate-800">
             Yetkiyi aç
+          </button>
+
+          <button
+            onClick={() =>
+              deleteMany(
+                referees.filter(r => selectedIds.includes(r.id)),
+                "Seçilen hakemler silinsin mi?"
+              )
+            }
+            className="h-11 px-3 flex items-center gap-2 rounded-lg bg-rose-600 text-white font-bold"
+          >
+            <Trash2 size={16} /> Seçilenleri sil
           </button>
 
           <button onClick={() => setSelectedIds([])} className="h-11 px-3 rounded-lg border border-white">
@@ -897,11 +996,53 @@ export default function RefereeManagement({
         {opened && (
           <aside className="flex-[1_1_290px] min-w-0 sticky top-4 max-h-[calc(100vh-2rem)] overflow-auto p-4 bg-white border border-slate-200 rounded-2xl space-y-3 text-slate-800">
 
-            <div className="break-words">
-              <h3 className="text-xl font-black">{opened.name}</h3>
-              <p className="text-sm text-slate-600">{opened.email}</p>
-              <p className="text-sm text-slate-600">{opened.phone || "Telefon yok"}</p>
-            </div>
+            {editForm?.id === opened.id ? (
+              <form onSubmit={saveEdit} className="space-y-2">
+                {[
+                  ["name", "Ad Soyad"],
+                  ["email", "E-posta (giriş adresi)"],
+                  ["phone", "Telefon"]
+                ].map(([field, label]) => (
+                  <label key={field} className="block text-xs font-bold text-slate-600">
+                    {label}
+                    <input
+                      value={editForm[field]}
+                      onChange={(e) => setEditForm({ ...editForm, [field]: e.target.value })}
+                      className={`${inputClass} w-full mt-1 font-normal`}
+                    />
+                  </label>
+                ))}
+                <div className="flex gap-2">
+                  <button type="submit" disabled={saving} className="flex-1 h-11 rounded-lg bg-indigo-600 text-white text-sm font-bold disabled:opacity-50">
+                    {saving ? "Kaydediliyor..." : "Güncelle"}
+                  </button>
+                  <button type="button" onClick={() => setEditForm(null)} disabled={saving} className="px-4 h-11 rounded-lg border border-slate-300 text-sm">
+                    Vazgeç
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <div className="break-words">
+                  <h3 className="text-xl font-black">{opened.name}</h3>
+                  <p className="text-sm text-slate-600">{opened.email}</p>
+                  <p className="text-sm text-slate-600">{opened.phone || "Telefon yok"}</p>
+                </div>
+                <button
+                  onClick={() =>
+                    setEditForm({
+                      id: opened.id,
+                      name: opened.name || "",
+                      email: opened.email || "",
+                      phone: opened.phone || ""
+                    })
+                  }
+                  className="w-full h-11 flex items-center justify-center gap-2 rounded-lg bg-indigo-50 text-indigo-700 text-sm font-bold"
+                >
+                  <Pencil size={16} /> Bilgileri düzenle
+                </button>
+              </>
+            )}
 
             <div className="flex gap-2">
               <button

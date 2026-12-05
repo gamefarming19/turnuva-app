@@ -1,22 +1,152 @@
 "use client";
 import React from "react";
-import { BookOpen, AlertTriangle, HelpCircle, Award, Users, ShieldCheck } from "lucide-react";
+import { AlertTriangle, HelpCircle, Award, Users, ShieldCheck } from "lucide-react";
+
+// Her kart: başlık, ekrandaki yol, adımlar ([metin, ...kalın düğme adları]) ve uyarı notu.
+// Adımlarda **...** arasındaki kısım kalın yazılır.
+const PREPARE = [
+  {
+    title: "Turnuva oluştur",
+    path: "Sol menü → Turnuva Oluştur",
+    steps: ["Ad ve tur sayısını (1–15) yaz", "İstersen ek veri alanı ekle", "**Başlat**", "**Yönetime Git**, sistemi seç: İsviçre veya Döner"]
+  },
+  {
+    title: "Oyuncu ekle",
+    path: "Turnuva → Oyuncu Kaydı",
+    steps: ["Tek tek: **Sisteme Kaydet**", "Toplu: **Excel Sihirbazını Aç** veya **Excel'den Yapıştır**", "Ad biçimini ve sütunları seç", "Önizle, düzelt, **Aktar**"],
+    note: "Eşleştirmeden sonra liste kilitlenir."
+  },
+  {
+    title: "Hakem ekle",
+    path: "Sol menü → Hakem Listesi",
+    steps: ["**+ Hakem ekle**: ad, e-posta, şifre, telefon", "Toplu: **Excel sihirbazı** veya **Excel'den yapıştır**", "**WhatsApp** ile giriş adresini gönder", "Şifreyi ayrıca ilet"]
+  },
+  {
+    title: "Hakem ata ve yönet",
+    path: "Hakem Listesi → hakeme tıkla",
+    steps: ["Turnuvayı işaretle", "Masaları yaz: 1, 2", "Düzenle, şifre ata, askıya al veya sil", "Birden fazla hakemi seçip toplu ata"],
+    note: "Masa boşsa hakem tüm masaları görür."
+  }
+];
+
+const MATCH_DAY = [
+  {
+    title: "Tur eşleştir",
+    path: "Turnuva → Eşleştirmeler",
+    steps: ["**Turu Eşleştir**", "Sonuçları izle veya gir", "Gelmeyen sporcuyu silme, **çıkar**", "**Sıralama** sekmesi ve **İndir**"],
+    note: "Yalnızca son tur değiştirilebilir."
+  },
+  {
+    title: "Hakem girişi",
+    path: "Ana sayfa → Hakem Girişi",
+    steps: ["E-posta ve geçici şifreyle gir", "İlk girişte yeni şifre belirle", "Turnuvanı seç", "Gerekirse ihtar ver, **Sonuç Girişi** yap"],
+    note: "Koordinatör çıkış yaparsa sistem kilitlenir."
+  },
+  {
+    title: "Portalı aç",
+    path: "Sol menü → Portal Ayarları",
+    steps: ["Özel kod yaz (örnek: denizli20)", "**Linki Kopyala** ve paylaş", "Turnuva → **İzleyici Ayarı**", "Anlık, Onaylı veya Tur Sonu seç"],
+    note: "Yeni turnuvada yayın kapalıdır."
+  },
+  {
+    title: "İzleyici ve veli",
+    path: "Ana sayfa veya paylaşılan link",
+    steps: ["Erişim kodunu yaz", "Turnuvayı seç", "**Sıralama** veya **Maçlar**", "İsim ya da kurum ara"],
+    note: "Hesap gerekmez."
+  }
+];
+
+const PROBLEMS = [
+  ["Hakem turnuvayı görmüyor", "Atamayı kontrol edin."],
+  ["Hakem masayı görmüyor", "Masa numarasını kontrol edin."],
+  ["Sistem Kilitli", "Koordinatör yeniden giriş yapsın."],
+  ["Yayın kapalı", "İzleyici Ayarı'ndan yayını açın."],
+  ["Oyuncu eklenmiyor", "Eşleştirme yapılmış olabilir."],
+  ["Deneme sürümü", "1 turnuva, 12 oyuncu, 2 hakem, 2 tur; Excel yükleme kapalı."]
+];
+
+const SECTIONS = [
+  ["hazirlik", "Koordinatör"],
+  ["turnuva-gunu", "Turnuva günü"],
+  ["sorunlar", "Sık sorunlar"],
+  ["kurallar", "Kurallar"]
+];
+
+const bold = (text) =>
+  text.split("**").map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part));
+
+function Heading({ children, color }) {
+  return <h3 className={`text-lg font-black text-slate-800 border-l-4 pl-3 ${color}`}>{children}</h3>;
+}
+
+function Cards({ items, start }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-4 gap-3">
+      {items.map((card, i) => (
+        <div key={card.title} className="flex flex-col bg-white p-4 rounded-2xl border border-slate-200">
+          <div className="flex gap-3">
+            <span className="w-8 h-8 shrink-0 rounded-xl bg-slate-800 text-white font-black flex items-center justify-center">
+              {start + i}
+            </span>
+            <div>
+              <h4 className="font-black text-slate-800">{card.title}</h4>
+              <p className="text-xs text-slate-500">{card.path}</p>
+            </div>
+          </div>
+          <ol className="list-decimal pl-5 my-3 space-y-1.5 text-sm text-slate-700">
+            {card.steps.map(step => <li key={step}>{bold(step)}</li>)}
+          </ol>
+          {card.note && (
+            <p className="mt-auto p-2.5 rounded-xl bg-amber-100 text-xs text-slate-800">{card.note}</p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function GuidePage() {
   return (
-    <div className="max-w-5xl mx-auto space-y-8 pb-16 text-left animate-in fade-in">
-      {/* Başlık */}
-      <div className="bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900 text-white p-10 rounded-[3rem] shadow-xl">
-        <span className="inline-block text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 mb-3">
-          Turnuva &amp; FIDE Rehberi
-        </span>
-        <h2 className="text-4xl font-black tracking-tight mb-2">Nasıl Kullanılır? · Eşlendirme ve Eşitlik Bozma</h2>
-        <p className="text-sm text-emerald-100/80 max-w-2xl">
-          Turnuva sistem seçimi, tur sayısı, eşitlik bozma (BH-1, SB, BHBH, DE, WIN) ve bay / gelmeyen sporcu kuralları özeti.
-        </p>
+    <div className="max-w-7xl mx-auto space-y-5 pb-16 text-left animate-in fade-in">
+      <div className="bg-emerald-900 text-white p-7 rounded-3xl">
+        <h2 className="text-3xl font-black tracking-tight mb-4">Nasıl Kullanılır?</h2>
+        <nav aria-label="Bölümler" className="flex flex-wrap gap-2">
+          {SECTIONS.map(([id, label]) => (
+            <a key={id} href={`#${id}`} className="px-4 py-3 rounded-full bg-white/15 hover:bg-white/25 text-sm">
+              {label}
+            </a>
+          ))}
+        </nav>
       </div>
 
-      {/* 1. Sistem ve Tur Sayısı */}
+      <section id="hazirlik" className="space-y-3 scroll-mt-4">
+        <Heading color="border-indigo-600">Koordinatör: turnuva hazırlığı</Heading>
+        <Cards items={PREPARE} start={1} />
+      </section>
+
+      <section id="turnuva-gunu" className="space-y-3 scroll-mt-4">
+        <Heading color="border-emerald-600">Turnuva günü</Heading>
+        <Cards items={MATCH_DAY} start={PREPARE.length + 1} />
+      </section>
+
+      <section id="sorunlar" className="space-y-3 scroll-mt-4">
+        <Heading color="border-amber-600">Sık sorunlar</Heading>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {PROBLEMS.map(([title, fix]) => (
+            <div key={title} className="bg-white p-4 rounded-2xl border border-slate-200 text-sm text-slate-700">
+              <p className="font-black text-slate-800">{title}</p>
+              <p>{fix}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="kurallar" className="space-y-3 scroll-mt-4">
+        <Heading color="border-emerald-900">Eşleştirme ve eşitlik bozma kuralları</Heading>
+        <details className="bg-white rounded-2xl border border-slate-200">
+          <summary className="p-4 font-bold text-slate-800 cursor-pointer">Kaç sporcuya kaç tur?</summary>
+          <div className="px-3 pb-3">
+{/* 1. Sistem ve Tur Sayısı */}
       <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-5">
         <div className="flex items-center gap-3">
           <Users className="text-emerald-700" size={22} />
@@ -64,8 +194,12 @@ export default function GuidePage() {
           Not: 1. tur eşleştirmesi yapıldıktan sonra sistem ve tur sayısı kilitlenir; değiştirmek için yalnızca eşleştirme yapılmamış olmalıdır.
         </p>
       </div>
-
-      {/* 2. Eşitlik Bozma Sıraları */}
+          </div>
+        </details>
+        <details className="bg-white rounded-2xl border border-slate-200">
+          <summary className="p-4 font-bold text-slate-800 cursor-pointer">İsviçre ve Döner eşitlik bozma</summary>
+          <div className="px-3 pb-3">
+{/* 2. Eşitlik Bozma Sıraları */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
@@ -98,8 +232,12 @@ export default function GuidePage() {
           </ol>
         </div>
       </div>
-
-      {/* 3. Bay ve Gelmeyen Sporcu Kuralları */}
+          </div>
+        </details>
+        <details className="bg-white rounded-2xl border border-slate-200">
+          <summary className="p-4 font-bold text-slate-800 cursor-pointer">BAY ve gelmeyen sporcu</summary>
+          <div className="px-3 pb-3">
+{/* 3. Bay ve Gelmeyen Sporcu Kuralları */}
       <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
         <div className="flex items-center gap-3">
           <HelpCircle className="text-amber-600" size={22} />
@@ -120,8 +258,12 @@ export default function GuidePage() {
           </div>
         </div>
       </div>
-
-      {/* 4. Dikkat Edilecek 4 Hata */}
+          </div>
+        </details>
+        <details className="bg-white rounded-2xl border border-slate-200">
+          <summary className="p-4 font-bold text-slate-800 cursor-pointer">Dikkat edilecek 4 hata</summary>
+          <div className="px-3 pb-3">
+{/* 4. Dikkat Edilecek 4 Hata */}
       <div className="bg-rose-50/70 p-8 rounded-[2.5rem] border border-rose-100 space-y-4">
         <div className="flex items-center gap-3">
           <AlertTriangle className="text-rose-600" size={22} />
@@ -146,6 +288,9 @@ export default function GuidePage() {
           </div>
         </div>
       </div>
+          </div>
+        </details>
+      </section>
     </div>
   );
 }
