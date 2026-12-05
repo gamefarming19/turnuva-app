@@ -74,20 +74,47 @@ export default function RefereeManagement({
 
     if (!user) return;
 
-    const qR = query(
-      collection(db, "users"),
-      where("role", "==", "referee"),
-      where("ownerUid", "==", user.uid)
+    // Bir hakem birden fazla koordinatörün listesinde olabilir (ownerUids).
+    // Eski kayıtlar yalnız ownerUid taşır; iki sorgu birleştirilir.
+    const found = { legacy: new Map(), shared: new Map() };
+
+    const publish = () => {
+      const all = new Map([...found.legacy, ...found.shared]);
+      setReferees([...all.values()].filter(r => r.role === "referee"));
+    };
+
+    const listen = (key, q) =>
+      onSnapshot(
+        q,
+        (snap) => {
+          found[key] = new Map(snap.docs.map(d => [d.id, { id: d.id, ...d.data() }]));
+          publish();
+        },
+        (err) => {
+          console.error(`Hakem listesi (${key}) okunamadı:`, err);
+          found[key] = new Map();
+          publish();
+        }
+      );
+
+    const unsubLegacy = listen(
+      "legacy",
+      query(
+        collection(db, "users"),
+        where("role", "==", "referee"),
+        where("ownerUid", "==", user.uid)
+      )
     );
 
-    return onSnapshot(qR, (snap) => {
-      setReferees(
-        snap.docs.map(d => ({
-          id: d.id,
-          ...d.data()
-        }))
-      );
-    });
+    const unsubShared = listen(
+      "shared",
+      query(collection(db, "users"), where("ownerUids", "array-contains", user.uid))
+    );
+
+    return () => {
+      unsubLegacy();
+      unsubShared();
+    };
 
   }, [user]);
 
@@ -156,7 +183,7 @@ export default function RefereeManagement({
 
     try {
 
-      await callCreateRefAPI(
+      const created = await callCreateRefAPI(
         refForm.name,
         refForm.email,
         refForm.password,
@@ -172,7 +199,9 @@ export default function RefereeManagement({
 
       Swal.fire(
         "Başarılı",
-        "Hakem oluşturuldu.",
+        created.linked
+          ? `${created.name || "Hakem"} başka bir koordinatörde kayıtlıydı; listenize eklendi. Giriş şifresi ve bilgileri değişmedi.`
+          : "Hakem oluşturuldu.",
         "success"
       );
 
@@ -270,7 +299,7 @@ export default function RefereeManagement({
     const ok = await Swal.fire({
       title,
       text:
-        `${targets.length} hakem, giriş hesapları ve turnuva atamalarıyla birlikte kalıcı olarak silinecek.` +
+        `${targets.length} hakem, giriş hesapları ve turnuva atamalarıyla birlikte kalıcı olarak silinecek. Başka koordinatörde de kayıtlı olanlar yalnızca listenizden çıkarılır.` +
         (typeToConfirm ? " Onaylamak için SİL yazın." : ""),
       icon: "warning",
       input: typeToConfirm ? "text" : undefined,

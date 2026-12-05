@@ -98,16 +98,17 @@ export default function RefereeImportWizard({ fileName, sheets, existing, create
 
     const importBatchId = `imp_${Date.now()}`;
     let added = 0;
+    let linked = 0;
 
     for (let i = 0; i < included.length; i++) {
       const r = included[i];
       setProgress({ done: i, total: included.length, rows: list });
       try {
-        await createReferee(r.name, r.email, r.password, r.phone, importBatchId);
-        added++;
+        const res = await createReferee(r.name, r.email, r.password, r.phone, importBatchId);
+        if (res?.linked) linked++;
+        else added++;
       } catch (e) {
-        const used = e.message.toLowerCase().includes("already in use");
-        skipped.push({ ...r, reason: used ? "Bu e-posta sistemde zaten kayıtlı" : e.message });
+        skipped.push({ ...r, reason: e.message });
       }
     }
 
@@ -115,8 +116,11 @@ export default function RefereeImportWizard({ fileName, sheets, existing, create
 
     const res = await Swal.fire({
       title: "Aktarım tamamlandı",
-      text: `${added} hakem eklendi.` + (skipped.length ? ` ${skipped.length} satır atlandı.` : ""),
-      icon: added > 0 ? "success" : "warning",
+      text:
+        `${added} yeni hakem eklendi.` +
+        (linked ? ` ${linked} hakem başka koordinatörde kayıtlı olduğu için listenize bağlandı (şifre ve bilgileri değişmedi).` : "") +
+        (skipped.length ? ` ${skipped.length} satır atlandı.` : ""),
+      icon: added + linked > 0 ? "success" : "warning",
       confirmButtonText: "Tamam",
       showDenyButton: skipped.length > 0,
       denyButtonText: "Atlananları indir"

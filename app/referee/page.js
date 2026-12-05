@@ -12,7 +12,7 @@ import { Trophy, AlertTriangle, LogOut, ChevronLeft, Hash, Edit3, ShieldCheck, U
 import { submitMatchResult } from "../swiss/matchActions";
 import ResultModal from "../components/ResultModal";
 export default function RefereePage() {
-  const [isSystemActive, setIsSystemActive] = useState(true);
+  const [ownerLock, setOwnerLock] = useState(null); // { ownerUid, active }
   const [user, setUser] = useState(null);
   const [refereePermissions, setRefereeData] = useState(null);
   const [tournaments, setTournaments] = useState([]);
@@ -22,11 +22,12 @@ export default function RefereePage() {
   const [details, setDetails] = useState({});
   const [loading, setLoading] = useState(true);
   const router = useRouter();
+  // Kilit yalnız seçili turnuvanın koordinatörü için geçerli
+  const isSystemActive = !selectedT?.ownerUid || ownerLock?.ownerUid !== selectedT.ownerUid || ownerLock.active;
 
   // 1. OTURUM VE HAKEM DURUMUNU CANLI DİNLE (KOVMA MEKANİZMASI)
   useEffect(() => {
     let unsubUser = () => {}; 
-    let unsubCoordinator = () => {};
 
     const unsubAuth = onAuthStateChanged(auth, async (authUser) => {
       if (!authUser) { 
@@ -49,17 +50,7 @@ export default function RefereePage() {
 
             setRefereeData(userData);
 
-            // 🔐 KOORDİNATÖRÜN DURUMUNU DİNLE (SİSTEM KİLİDİ)
-            if (userData.ownerUid) {
-              if (unsubCoordinator) unsubCoordinator();
-              unsubCoordinator = onSnapshot(doc(db, "users", userData.ownerUid), (coordDoc) => {
-                if (coordDoc.exists()) {
-                  setIsSystemActive(coordDoc.data().systemActive !== false);
-                }
-              });
-            } else if (userData.role === "admin") {
-              setIsSystemActive(true);
-            }
+            // Sistem kilidi seçilen turnuvanın koordinatörüne göre ayrı bir efektte izlenir
             setLoading(false);
           } else { 
             signOut(auth); 
@@ -69,8 +60,18 @@ export default function RefereePage() {
       }
     });
 
-    return () => { unsubAuth(); unsubUser(); if (unsubCoordinator) unsubCoordinator(); };
+    return () => { unsubAuth(); unsubUser(); };
   }, [router]);
+
+  // 🔐 SEÇİLEN TURNUVANIN KOORDİNATÖRÜNÜN DURUMUNU DİNLE (SİSTEM KİLİDİ)
+  // Hakem birden fazla koordinatörde görevli olabilir; kilit yalnız o turnuvanın koordinatörünü bağlar.
+  useEffect(() => {
+    const ownerUid = selectedT?.ownerUid;
+    if (!ownerUid) return;
+    return onSnapshot(doc(db, "users", ownerUid), (coordDoc) => {
+      if (coordDoc.exists()) setOwnerLock({ ownerUid, active: coordDoc.data().systemActive !== false });
+    });
+  }, [selectedT?.ownerUid]);
 
   // YETKİ KONTROLÜ (TURNUVA BAZLI)
   useEffect(() => {
