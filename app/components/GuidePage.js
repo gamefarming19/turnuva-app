@@ -8,7 +8,7 @@ export default function GuidePage() {
       {/* Başlık */}
       <div className="bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900 text-white p-10 rounded-[3rem] shadow-xl">
         <span className="inline-block text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 mb-3">
-          TAZOF &amp; FIDE Rehberi
+          Turnuva &amp; FIDE Rehberi
         </span>
         <h2 className="text-4xl font-black tracking-tight mb-2">Nasıl Kullanılır? · Eşlendirme ve Eşitlik Bozma</h2>
         <p className="text-sm text-emerald-100/80 max-w-2xl">
@@ -70,7 +70,7 @@ export default function GuidePage() {
         <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
             <Award className="text-indigo-600" size={20} />
-            <h3 className="text-lg font-black text-slate-800">İsviçre Sistemi (TAZOF md. 3.4.1)</h3>
+            <h3 className="text-lg font-black text-slate-800">İsviçre Sistemi</h3>
           </div>
           <ol className="space-y-2 text-xs font-bold text-slate-700 list-decimal list-inside">
             <li><span className="text-slate-900">Buchholz-1 (BH-1):</span> Rakiplerin puanları toplamı, en düşük puanlı rakip çıkarılır.</li>
@@ -85,7 +85,7 @@ export default function GuidePage() {
         <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-4">
           <div className="flex items-center gap-2">
             <ShieldCheck className="text-emerald-600" size={20} />
-            <h3 className="text-lg font-black text-slate-800">Döner (Berger) Sistem (TAZOF md. 3.4.2)</h3>
+            <h3 className="text-lg font-black text-slate-800">Döner (Berger) Sistem</h3>
           </div>
           <p className="text-xs text-slate-500 font-medium">
             Döner sistemde herkes aynı rakiplerle oynadığı için Buchholz kullanılmaz.

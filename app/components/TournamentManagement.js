@@ -129,17 +129,17 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
       const warnings = [];
       if (n < 10) {
         if (standingsSystem === 'swiss') {
-          warnings.push(`TAZOF'a göre 10'dan az sporcuda (${n} sporcu) Döner (Berger) sistem önerilir; şu an İsviçre sistemi seçili.`);
+          warnings.push(`10'dan az sporcuda (${n} sporcu) Döner (Berger) sistem önerilir; şu an İsviçre sistemi seçili.`);
         } else if (roundsLimit !== totalBergerRounds) {
           warnings.push(`Döner (Berger) sistemde ${n} sporcu için ${totalBergerRounds} tur oynanır (şu an tur sayısı ${roundsLimit} ayarlı).`);
         }
       } else {
         if (standingsSystem === 'berger') {
-          warnings.push(`TAZOF'a göre 10 ve üzeri sporcuda (${n} sporcu) İsviçre sistemi önerilir; şu an Döner (Berger) sistem seçili.`);
+          warnings.push(`10 ve üzeri sporcuda (${n} sporcu) İsviçre sistemi önerilir; şu an Döner (Berger) sistem seçili.`);
         } else {
           const minRec = n <= 16 ? 4 : n <= 32 ? 5 : n <= 64 ? 6 : 7;
           if (roundsLimit < minRec) {
-            warnings.push(`TAZOF'a göre ${n} sporcu için en az ${minRec} tur önerilir (şu an ${roundsLimit} tur seçili).`);
+            warnings.push(`${n} sporcu için en az ${minRec} tur önerilir (şu an ${roundsLimit} tur seçili).`);
           }
         }
       }
@@ -391,8 +391,8 @@ const exportMatchesToExcel = () => {
                 <div className="mb-6 flex flex-wrap items-center gap-3">
                     <span className="inline-block text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-xl bg-slate-900 text-white">
                         {standingsSystem === 'berger'
-                            ? 'Eşitlik bozma: Döner sistem (TAZOF md. 3.4.2) · DE › SB › WIN › Kura'
-                            : 'Eşitlik bozma: İsviçre sistemi (TAZOF md. 3.4.1) · BH-1 › SB › BHBH › DE › WIN › Kura'}
+                            ? 'Eşitlik bozma: Döner sistem · DE › SB › WIN › Kura'
+                            : 'Eşitlik bozma: İsviçre sistemi · BH-1 › SB › BHBH › DE › WIN › Kura'}
                     </span>
                     <select
                         value={standingsSystem}
@@ -407,7 +407,7 @@ const exportMatchesToExcel = () => {
                 </div>
                 {standingsSystem === 'swiss' && players.length > 0 && players.length < 10 && (
                     <div className="mb-6 p-4 rounded-3xl bg-slate-50 border border-slate-200 text-slate-500 text-[11px] font-bold">
-                        ℹ️ TAZOF&apos;a göre 10&apos;dan az sporcuda Döner (Berger) sistem önerilir; sağdaki listeden seçebilirsiniz.
+                        ℹ️ 10&apos;dan az sporcuda Döner (Berger) sistem önerilir; sağdaki listeden seçebilirsiniz.
                     </div>
                 )}
                 {drawGroups.length > 0 && (
