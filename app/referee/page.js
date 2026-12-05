@@ -17,6 +17,8 @@ export default function RefereePage() {
   const [refereePermissions, setRefereeData] = useState(null);
   const [tournaments, setTournaments] = useState([]);
   const [selectedT, setSelectedT] = useState(null);
+  const [selectedOwner, setSelectedOwner] = useState(null); // seçilen koordinatörün uid'si
+  const [ownerNames, setOwnerNames] = useState({});
   const [matches, setMatches] = useState([]);
   const [selectedMatch, setSelectedMatch] = useState(null);
   const [details, setDetails] = useState({});
@@ -96,6 +98,28 @@ export default function RefereePage() {
     }
     return onSnapshot(q, (snap) => setTournaments(snap.docs.map(d => ({ id: d.id, ...d.data() }))));
   }, [refereePermissions]);
+
+  // KOORDİNATÖR AYRIMI: hakem birden fazla koordinatörde görevliyse önce koordinatör seçer,
+  // yalnız seçilen koordinatörün turnuvaları görünür. Tek koordinatör varsa seçim ekranı çıkmaz.
+  const ownerIds = [...new Set(tournaments.map(t => t.ownerUid || ""))];
+  const ownerKey = ownerIds.join(",");
+  const multiOwner = ownerIds.length > 1;
+  const activeOwner = ownerIds.length === 1 ? ownerIds[0] : (ownerIds.includes(selectedOwner) ? selectedOwner : null);
+  const visibleTournaments = activeOwner === null ? [] : tournaments.filter(t => (t.ownerUid || "") === activeOwner);
+  const ownerLabel = (uid, i) => ownerNames[uid] || `Koordinatör ${i + 1}`;
+
+  useEffect(() => {
+    if (ownerKey.split(",").length < 2) return;
+    let cancelled = false;
+    ownerKey.split(",").filter(Boolean).forEach(async (uid) => {
+      try {
+        const d = (await getDoc(doc(db, "users", uid))).data();
+        const name = d?.name || d?.displayName || d?.email || "";
+        if (!cancelled && name) setOwnerNames(prev => ({ ...prev, [uid]: name }));
+      } catch (e) { console.error("Koordinatör adı okunamadı:", e); }
+    });
+    return () => { cancelled = true; };
+  }, [ownerKey]);
 
   // MAÇLARI GETİR
   useEffect(() => {
@@ -188,16 +212,39 @@ const handleResult = async (m, score, wName, forfeit = false) => {
 
       {!selectedT ? (
         <div className="max-w-md mx-auto py-4">
-          <h1 className="text-xs font-black text-center mb-10 text-slate-500 tracking-[0.4em] uppercase italic">Görevli Olduğunuz Turnuvalar</h1>
-          <div className="space-y-5">
-            {tournaments.map(t => (
-                <button key={t.id} onClick={() => setSelectedT(t)} className="w-full bg-slate-900 p-8 rounded-[3.5rem] text-left border border-slate-800 hover:border-indigo-500 transition-all flex justify-between items-center group shadow-2xl relative overflow-hidden">
-                    <div className="z-10 text-left"><span className="block text-indigo-500 text-[9px] font-black uppercase mb-2 tracking-widest">Giriş Yap</span><span className="text-2xl font-black text-white group-hover:text-indigo-400 transition-colors uppercase tracking-tighter">{t.name}</span></div>
+          {multiOwner && activeOwner === null ? (
+            <>
+              <h1 className="text-xs font-black text-center mb-10 text-slate-500 tracking-[0.4em] uppercase italic">Hangi Koordinatör İçin Çalışıyorsunuz?</h1>
+              <div className="space-y-5">
+                {ownerIds.map((uid, i) => (
+                  <button key={uid || "none"} onClick={() => setSelectedOwner(uid)} className="w-full bg-slate-900 p-8 rounded-[3.5rem] text-left border border-slate-800 hover:border-indigo-500 transition-all flex justify-between items-center group shadow-2xl relative overflow-hidden">
+                    <div className="z-10 text-left"><span className="block text-indigo-500 text-[9px] font-black uppercase mb-2 tracking-widest">Koordinatör</span><span className="text-2xl font-black text-white group-hover:text-indigo-400 transition-colors uppercase tracking-tighter">{ownerLabel(uid, i)}</span></div>
                     <ChevronLeft size={24} className="rotate-180 text-slate-700 group-hover:text-indigo-500 transition-all z-10"/>
-                </button>
-            ))}
-            {tournaments.length === 0 && <p className="text-center text-slate-700 py-10 font-bold italic">Atanmış turnuva bulunamadı.</p>}
-          </div>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <h1 className="text-xs font-black text-center mb-4 text-slate-500 tracking-[0.4em] uppercase italic">Görevli Olduğunuz Turnuvalar</h1>
+              {multiOwner && (
+                <div className="flex items-center justify-between gap-3 mb-8 bg-slate-900/60 px-5 py-3 rounded-3xl border border-slate-800">
+                  <span className="text-[11px] font-black text-slate-300 uppercase tracking-wider truncate">{ownerLabel(activeOwner, ownerIds.indexOf(activeOwner))}</span>
+                  <button onClick={() => { setSelectedOwner(null); setSelectedT(null); setMatches([]); }} className="text-[10px] font-black text-indigo-400 uppercase tracking-widest shrink-0">Koordinatör değiştir</button>
+                </div>
+              )}
+              {!multiOwner && <div className="mb-6" />}
+              <div className="space-y-5">
+                {visibleTournaments.map(t => (
+                    <button key={t.id} onClick={() => setSelectedT(t)} className="w-full bg-slate-900 p-8 rounded-[3.5rem] text-left border border-slate-800 hover:border-indigo-500 transition-all flex justify-between items-center group shadow-2xl relative overflow-hidden">
+                        <div className="z-10 text-left"><span className="block text-indigo-500 text-[9px] font-black uppercase mb-2 tracking-widest">Giriş Yap</span><span className="text-2xl font-black text-white group-hover:text-indigo-400 transition-colors uppercase tracking-tighter">{t.name}</span></div>
+                        <ChevronLeft size={24} className="rotate-180 text-slate-700 group-hover:text-indigo-500 transition-all z-10"/>
+                    </button>
+                ))}
+                {tournaments.length === 0 && <p className="text-center text-slate-700 py-10 font-bold italic">Atanmış turnuva bulunamadı.</p>}
+              </div>
+            </>
+          )}
         </div>
       ) : (
         <div className="max-w-2xl mx-auto animate-in slide-in-from-right duration-500">
