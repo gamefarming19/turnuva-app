@@ -21,6 +21,7 @@ function ResultModalContent({
   setDetails 
 }) {
   const [showForfeit, setShowForfeit] = useState(false);
+  const [showDynamicData, setShowDynamicData] = useState(false);
 
   const isBye = match.p2_id === "BYE";
 
@@ -42,22 +43,7 @@ function ResultModalContent({
           </p>
         )}
 
-        {!isBye && customFields?.length > 0 && (
-          <div className="mb-8 bg-slate-900/60 border border-white/10 rounded-3xl p-5 space-y-3">
-            <p className="text-[9px] font-black text-indigo-400 uppercase tracking-widest text-center">Maç Kartı Dinamik Verileri (Bilgi)</p>
-            <div className="space-y-2">
-              {customFields.map((field, idx) => (
-                <div key={idx} className="flex items-center justify-between text-xs font-black text-white bg-white/5 px-4 py-2 rounded-xl">
-                  <span className="w-12 text-center text-indigo-300">{details?.[`p1_${field.label}`] ?? match?.details?.[`p1_${field.label}`] ?? 0}</span>
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider">{field.label}</span>
-                  <span className="w-12 text-center text-indigo-300">{details?.[`p2_${field.label}`] ?? match?.details?.[`p2_${field.label}`] ?? 0}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="space-y-4">
+          <div className="space-y-4">
           <button 
             onClick={() => onSubmit(match, "1-0", match.p1)} 
             title={match.p1}
@@ -128,6 +114,33 @@ function ResultModalContent({
                 İKİSİ DE GELMEDİ
               </button>
                 </>
+              )}
+            </div>
+          )}
+
+          {!isBye && customFields?.length > 0 && (
+            <div className="pt-4 border-t border-white/5 space-y-2">
+              <button
+                onClick={() => setShowDynamicData((v) => !v)}
+                className="w-full py-2.5 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-400/80 hover:text-indigo-300 transition-colors"
+              >
+                {showDynamicData ? "▲ Maç Kartı Verilerini Gizle" : "▼ Maç Kartı Verilerini Göster"}
+              </button>
+              {showDynamicData && (
+                <div className="bg-slate-900/60 border border-white/10 rounded-3xl p-4 space-y-2">
+                  <div className="grid grid-cols-3 items-center text-[9px] font-black text-slate-400 uppercase tracking-wider px-3 pb-1 border-b border-white/10">
+                    <span className="truncate text-left text-indigo-300" title={match.p1}>{match.p1}</span>
+                    <span className="text-center">Alan</span>
+                    <span className="truncate text-right text-indigo-300" title={match.p2}>{match.p2}</span>
+                  </div>
+                  {customFields.map((field, idx) => (
+                    <div key={idx} className="grid grid-cols-3 items-center text-xs font-black text-white bg-white/5 px-3 py-2 rounded-xl">
+                      <span className="text-left text-indigo-300">{details?.[`p1_${field.label}`] ?? match?.details?.[`p1_${field.label}`] ?? 0}</span>
+                      <span className="text-center text-[10px] text-slate-400 uppercase tracking-wider truncate">{field.label}</span>
+                      <span className="text-right text-indigo-300">{details?.[`p2_${field.label}`] ?? match?.details?.[`p2_${field.label}`] ?? 0}</span>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           )}
