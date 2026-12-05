@@ -8,6 +8,7 @@ import {
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import Sidebar from "../components/Sidebar";
+import GuidePage from "../components/GuidePage";
 import CreateTournament from "../components/CreateTournament";
 import TournamentManagement from "../components/TournamentManagement";
 import RefereeManagement from "../components/RefereeManagement";
@@ -238,6 +239,8 @@ export default function AdminPage() {
             isDemo={isDemo} 
           />
         )}
+
+        {activeTab === 'destek' && <GuidePage />}
 
         <div className="mt-16 pt-6 border-t border-slate-200 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest">
           Güncelleme tarihi: {BUILD_TIME_TEXT}

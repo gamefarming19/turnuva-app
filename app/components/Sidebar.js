@@ -3,6 +3,7 @@ import {
   LayoutDashboard, 
   PlusCircle, 
   Users, 
+  BookOpen,
   LogOut, 
   Trophy, 
   Globe, 
@@ -17,6 +18,7 @@ export default function Sidebar({ user, activeTab, setActiveTab, handleLogout })
     { id: 'create', label: 'Turnuva Oluştur', icon: PlusCircle },
     { id: 'players', label: 'Hakem Listesi', icon: Users }, 
     { id: 'portal', label: 'Portal Ayarları', icon: Globe },
+    { id: 'destek', label: 'Nasıl Kullanılır?', icon: BookOpen },
   ];
 
   // 🗓️ Kalan Gün Hesaplama

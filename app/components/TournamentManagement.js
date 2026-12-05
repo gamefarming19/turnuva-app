@@ -124,6 +124,39 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
       }
     }
 
+    if (matches.length === 0 && players.length >= 2) {
+      const n = players.length;
+      const warnings = [];
+      if (n < 10) {
+        if (standingsSystem === 'swiss') {
+          warnings.push(`TAZOF'a göre 10'dan az sporcuda (${n} sporcu) Döner (Berger) sistem önerilir; şu an İsviçre sistemi seçili.`);
+        } else if (roundsLimit !== totalBergerRounds) {
+          warnings.push(`Döner (Berger) sistemde ${n} sporcu için ${totalBergerRounds} tur oynanır (şu an tur sayısı ${roundsLimit} ayarlı).`);
+        }
+      } else {
+        if (standingsSystem === 'berger') {
+          warnings.push(`TAZOF'a göre 10 ve üzeri sporcuda (${n} sporcu) İsviçre sistemi önerilir; şu an Döner (Berger) sistem seçili.`);
+        } else {
+          const minRec = n <= 16 ? 4 : n <= 32 ? 5 : n <= 64 ? 6 : 7;
+          if (roundsLimit < minRec) {
+            warnings.push(`TAZOF'a göre ${n} sporcu için en az ${minRec} tur önerilir (şu an ${roundsLimit} tur seçili).`);
+          }
+        }
+      }
+      if (warnings.length > 0) {
+        const res = await Swal.fire({
+          title: "Sistem / Tur Uyumsuzluğu",
+          text: warnings.join(" "),
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Bu şekilde eşleştireceğim",
+          cancelButtonText: "Vazgeç",
+          confirmButtonColor: "#4f46e5",
+        });
+        if (!res.isConfirmed) return;
+      }
+    }
+
     if (standingsSystem === 'berger') {
       runBergerPairing(selectedT);
     } else {
@@ -213,11 +246,19 @@ export default function TournamentManagement({ selectedT, setSelectedT, isDemo, 
   };
 
   const handleUpdateTournament = async () => {
-    await updateDoc(doc(db,"tournaments",selectedT.id), { name: selectedT.name, customFields: selectedT.customFields });
+    const payload = { name: selectedT.name, customFields: selectedT.customFields };
+    if (matches.length === 0) {
+      payload.maxRounds = Math.max(1, Number(selectedT.maxRounds || roundsLimit || 5));
+    }
+    await updateDoc(doc(db,"tournaments",selectedT.id), payload);
     setIsEditing(false);
   };
 
-   // --- 🛠️ excel çıktısı ---
+   const nextRound = matches.length > 0 ? Math.max(...matches.map(m => m.round || 0)) + 1 : 1;
+  const totalBergerRounds = players.length >= 2 ? (players.length % 2 === 0 ? players.length - 1 : players.length) : 0;
+  const effectiveMaxRounds = standingsSystem === 'berger' ? totalBergerRounds : roundsLimit;
+
+  // --- 🛠️ excel çıktısı ---
 const exportMatchesToExcel = () => {
     if (matches.length === 0) return Swal.fire("Hata", "Henüz oynanmış maç yok.", "error");
 
@@ -314,6 +355,19 @@ const exportMatchesToExcel = () => {
                         <button onClick={()=>{if(editNewField){setSelectedT({...selectedT, customFields: [...(selectedT.customFields||[]), {label: editNewField}]}); setEditNewField("");}}} className="bg-indigo-600 text-white p-2 rounded-lg hover:scale-110 transition-transform"><Plus size={14}/></button>
                     </div>
                 </div>
+                <div className="flex items-center gap-2 border-l pl-4">
+                    <span className="text-[10px] font-black uppercase text-slate-400">Tur:</span>
+                    <input
+                        type="number"
+                        min={1}
+                        max={30}
+                        disabled={matches.length > 0}
+                        title={matches.length > 0 ? "Eşleştirme yapıldığı için tur sayısı değiştirilemez" : "Tur sayısını düzenle"}
+                        className={`w-16 bg-slate-50 p-2 rounded-lg text-xs font-black text-center outline-none ${matches.length > 0 ? 'opacity-50 cursor-not-allowed' : 'border border-indigo-200'}`}
+                        value={selectedT.maxRounds ?? roundsLimit}
+                        onChange={e => setSelectedT({...selectedT, maxRounds: Number(e.target.value)})}
+                    />
+                </div>
                 <button onClick={handleUpdateTournament} className="bg-indigo-600 text-white px-6 rounded-2xl font-black text-xs">Kaydet</button>
             </div>
           ) : ( <h2 className="text-4xl font-black text-slate-800 uppercase tracking-tighter cursor-pointer flex items-center gap-3" onClick={()=>setIsEditing(true)}>{selectedT.name} <Edit2 size={16} className="text-slate-300"/></h2> )}
@@ -324,7 +378,7 @@ const exportMatchesToExcel = () => {
             ))}
         </div>
 <button onClick={handlePairingRequest} className="bg-indigo-600 text-white px-8 py-4 rounded-[2rem] font-black shadow-xl uppercase tracking-widest text-xs flex items-center gap-2">
-    {isDemo && <Lock size={14}/>} Yeni Tur Eşleştir
+    {isDemo && <Lock size={14}/>} {nextRound > effectiveMaxRounds && effectiveMaxRounds > 0 ? "Tüm Turlar Eşleştirildi" : `${nextRound}. Turu Eşleştir`}
 </button>     
 <button onClick={exportMatchesToExcel} className="bg-indigo-600 text-white px-8 py-4 rounded-[2rem] font-black shadow-xl uppercase tracking-widest text-xs flex items-center gap-2">
     {isDemo && <Lock size={14}/>} İNDİR
@@ -340,7 +394,13 @@ const exportMatchesToExcel = () => {
                             ? 'Eşitlik bozma: Döner sistem (TAZOF md. 3.4.2) · DE › SB › WIN › Kura'
                             : 'Eşitlik bozma: İsviçre sistemi (TAZOF md. 3.4.1) · BH-1 › SB › BHBH › DE › WIN › Kura'}
                     </span>
-                    <select value={standingsSystem} onChange={handleSystemChange} className="text-[10px] font-black uppercase px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600">
+                    <select
+                        value={standingsSystem}
+                        onChange={handleSystemChange}
+                        disabled={matches.length > 0}
+                        title={matches.length > 0 ? "1. tur eşleştirmesi yapıldığı için sistem değiştirilemez" : "Eşleştirme sistemini seç"}
+                        className={`text-[10px] font-black uppercase px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 ${matches.length > 0 ? 'opacity-60 cursor-not-allowed' : ''}`}
+                    >
                         <option value="swiss">İsviçre sistemi</option>
                         <option value="berger">Döner sistem (Berger)</option>
                     </select>
