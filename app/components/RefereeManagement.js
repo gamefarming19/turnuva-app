@@ -199,8 +199,8 @@ export default function RefereeManagement({
 
       Swal.fire(
         "Başarılı",
-        created.linked
-          ? `${created.name || "Hakem"} başka bir koordinatörde kayıtlıydı; listenize eklendi. Giriş şifresi ve bilgileri değişmedi.`
+        created.separate
+          ? "Hakem oluşturuldu. Bu e-posta başka bir koordinatörde de kayıtlı; sizin için ayrı bir hesap açıldı. Hakem yine aynı e-postayla girer, şifresi size aittir."
           : "Hakem oluşturuldu.",
         "success"
       );
@@ -457,7 +457,10 @@ export default function RefereeManagement({
 
         Swal.fire(
           "Başarılı",
-          `Şifre "${newPass}" olarak güncellendi.`,
+          `Şifre "${newPass}" olarak güncellendi.` +
+            (ref.status === "suspended"
+              ? " Hakem askıda; girebilmesi için Yetkiyi aç düğmesini kullanın."
+              : ""),
           "success"
         );
 

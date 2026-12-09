@@ -18,55 +18,108 @@ export default function RefereeLoginPage() {
   const [loading, setLoading] = useState(false);
   const [tempMode, setTempMode] = useState(false); 
   const [showPass, setShowPass] = useState(false);
+  const [choices, setChoices] = useState([]); // aynı e-postayla birden fazla koordinatörde kayıtlıysa
   const router = useRouter();
 
+  // Giriş yapan hesabın durum ve rol kontrolleri
+  const afterSignIn = async (user) => {
+    const userSnap = await getDoc(doc(db, "users", user.uid));
+
+    if (userSnap.exists()) {
+      const userData = userSnap.data();
+
+      // 🛡️ HESAP DURUM KONTROLÜ
+      if (userData.status === "suspended") {
+        await Swal.fire({
+          title: "Erişim Engellendi",
+          text: "Hesabınız koordinatör tarafından askıya alınmıştır.",
+          icon: "error",
+          background: "#0f172a",
+          color: "#fff"
+        });
+        await signOut(auth);
+        return;
+      }
+
+      if (userData.role !== "referee") {
+        await Swal.fire("Yetkisiz Giriş", "Bu kapı sadece Hakemler içindir.", "error");
+        await signOut(auth);
+        return;
+      }
+
+      if (userData.isTemporaryPassword === true) {
+        setTempMode(true);
+        return;
+      }
+
+      router.push("/referee");
+    }
+  };
+
+  const signInWith = async (loginEmail) => {
+    setLoading(true);
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, loginEmail, password);
+      await afterSignIn(userCredential.user);
+    } catch (err) {
+      Swal.fire("Hata", "E-posta veya şifre yanlış.", "error");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Aynı e-posta birden fazla koordinatörde kayıtlı olabilir; her birinin şifresi ayrıdır.
   const handleRefereeLogin = async (e) => {
     e.preventDefault();
     setLoading(true);
 
+    let candidates = [email.trim()];
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email.trim(), password);
-      const user = userCredential.user;
+      const res = await fetch("/api/referee-login-options", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() })
+      });
+      const data = await res.json();
+      if (data.loginEmails?.length) candidates = data.loginEmails;
+    } catch {
+      // seçenekler alınamazsa yazılan e-posta doğrudan denenir
+    }
 
-      const userDocRef = doc(db, "users", user.uid);
-      const userSnap = await getDoc(userDocRef);
-      
-      if (userSnap.exists()) {
-        const userData = userSnap.data();
+    if (candidates.length === 1) {
+      await signInWith(candidates[0]);
+      return;
+    }
 
-        // 🛡️ HESAP DURUM KONTROLÜ
-        if (userData.status === "suspended") {
-          await Swal.fire({
-            title: "Erişim Engellendi",
-            text: "Hesabınız koordinatör tarafından askıya alınmıştır.",
-            icon: "error",
-            background: "#0f172a",
-            color: "#fff"
-          });
-          await signOut(auth);
-          setLoading(false);
-          return;
+    // Birden fazla hesap: şifresi uyanları bul
+    const matches = [];
+    for (const loginEmail of candidates) {
+      try {
+        const cred = await signInWithEmailAndPassword(auth, loginEmail, password);
+        let name = "";
+        try {
+          const mine = await getDoc(doc(db, "users", cred.user.uid));
+          const owner = mine.data()?.ownerUid;
+          if (owner) name = (await getDoc(doc(db, "users", owner))).data()?.name || "";
+        } catch {
+          // koordinatör adı okunamazsa sıra numarası gösterilir
         }
-
-        if (userData.role !== "referee") {
-          await Swal.fire("Yetkisiz Giriş", "Bu kapı sadece Hakemler içindir.", "error");
-          await signOut(auth);
-          setLoading(false);
-          return;
-        }
-
-        if (userData.isTemporaryPassword === true) {
-          setTempMode(true);
-          setLoading(false);
-          return;
-        }
-
-        router.push("/referee");
+        matches.push({ loginEmail, coordinator: name || `Koordinatör ${matches.length + 1}` });
+      } catch {
+        // bu hesabın şifresi uymadı
+      } finally {
+        await signOut(auth).catch(() => {});
       }
-    } catch (err) {
+    }
+
+    if (matches.length === 0) {
+      setLoading(false);
       Swal.fire("Hata", "E-posta veya şifre yanlış.", "error");
-    } finally {
-      if (!tempMode) setLoading(false);
+    } else if (matches.length === 1) {
+      await signInWith(matches[0].loginEmail);
+    } else {
+      setChoices(matches);
+      setLoading(false);
     }
   };
 
@@ -126,6 +179,22 @@ export default function RefereeLoginPage() {
               />
               <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-4 rounded-2xl font-black transition-all shadow-lg uppercase tracking-widest text-[10px]">ŞİFREYİ KAYDET VE GİR</button>
             </form>
+          ) : choices.length > 0 ? (
+            <div className="space-y-3 animate-in slide-in-from-bottom-4">
+              <h2 className="text-white font-black uppercase text-sm italic text-center mb-2">Hangi koordinatör?</h2>
+              {choices.map((c) => (
+                <button
+                  key={c.loginEmail}
+                  onClick={() => signInWith(c.loginEmail)}
+                  className="w-full bg-slate-800 hover:bg-slate-700 text-white py-4 rounded-2xl font-black text-sm"
+                >
+                  {c.coordinator}
+                </button>
+              ))}
+              <button onClick={() => setChoices([])} className="w-full text-slate-500 text-[10px] font-bold uppercase underline pt-2">
+                Geri
+              </button>
+            </div>
           ) : (
             <form onSubmit={handleRefereeLogin} className="space-y-4">
               <div className="relative">

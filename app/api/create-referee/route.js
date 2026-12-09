@@ -1,64 +1,57 @@
 import { NextResponse } from "next/server";
 import admin from "firebase-admin";
 import { requireUser, ApiError, errorResponse } from "@/lib/serverAuth";
-import { ownersOf } from "@/lib/refereeOwners";
+import { aliasEmail, normalizeEmail, isValidEmail } from "@/lib/refereeLogin";
 
 export const runtime = "nodejs";
 
 const auth = admin.auth();
 const db = admin.firestore();
 
-// E-posta başka bir koordinatörün hakemi olarak zaten kayıtlıysa yeni hesap açılmaz;
-// mevcut hakem bu koordinatörün listesine bağlanır (şifre, ad ve giriş bilgileri değişmez).
-async function linkExistingReferee(email, ownerUid, phone) {
-  const existing = await auth.getUserByEmail(email);
-  const ref = db.collection("users").doc(existing.uid);
-
-  const data = await db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const d = snap.data();
-    if (!d || d.role !== "referee") {
-      throw new ApiError(409, "Bu e-posta hakem dışında bir hesapta kayıtlı.");
-    }
-    const owners = ownersOf(d);
-    if (owners.includes(ownerUid)) {
-      throw new ApiError(409, "Bu hakem zaten listenizde.");
-    }
-    tx.update(ref, {
-      ownerUids: [...owners, ownerUid],
-      ...(phone && !d.phone ? { phone } : {}),
-    });
-    return d;
-  });
-
-  return NextResponse.json({ success: true, uid: existing.uid, linked: true, name: data.name || "" });
-}
-
 export async function POST(req) {
   try {
     const caller = await requireUser(req, ["admin", "superadmin"]);
     const body = await req.json();
     const { password, name, importBatchId } = body;
-    const email = String(body.email ?? "").trim().toLowerCase();
+    const email = normalizeEmail(body.email);
     const phone = body.phone || "";
     const ownerUid = caller.uid; // istemciden gelen değere güvenilmez
 
+    if (!isValidEmail(email)) throw new ApiError(400, "E-posta geçersiz.");
+
+    // Aynı e-posta, aynı koordinatörün listesinde iki kez olamaz
+    const own = await db.collection("users")
+      .where("role", "==", "referee")
+      .where("ownerUid", "==", ownerUid)
+      .where("email", "==", email)
+      .limit(1)
+      .get();
+    if (!own.empty) throw new ApiError(409, "Bu hakem zaten listenizde.");
+
+    // E-posta başka bir hesapta kullanılıyorsa bu koordinatöre özel ayrı bir giriş adresi kullanılır
+    let loginEmail = email;
     let userRecord;
     try {
-      userRecord = await auth.createUser({ email, password, displayName: name });
+      userRecord = await auth.createUser({ email: loginEmail, password, displayName: name });
     } catch (e) {
-      if (e.code === "auth/email-already-exists") {
-        return await linkExistingReferee(email, ownerUid, phone);
+      if (e.code !== "auth/email-already-exists") throw e;
+      loginEmail = aliasEmail(email, ownerUid);
+      try {
+        userRecord = await auth.createUser({ email: loginEmail, password, displayName: name });
+      } catch (e2) {
+        if (e2.code === "auth/email-already-exists") {
+          throw new ApiError(409, "Bu e-posta için hesap oluşturulamadı. Hakem zaten listenizde olabilir.");
+        }
+        throw e2;
       }
-      throw e;
     }
 
     await db.collection("users").doc(userRecord.uid).set({
       name,
       email,
+      loginEmail,
       role: "referee",
       ownerUid,
-      ownerUids: [ownerUid],
       assignedTournaments: [],
       tournamentTables: {},
       phone,
@@ -69,7 +62,7 @@ export async function POST(req) {
       createdAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    return NextResponse.json({ success: true, uid: userRecord.uid, linked: false });
+    return NextResponse.json({ success: true, uid: userRecord.uid, separate: loginEmail !== email });
   } catch (error) {
     return errorResponse(error);
   }
