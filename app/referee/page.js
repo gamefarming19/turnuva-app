@@ -257,22 +257,22 @@ const handleResult = async (m, score, wName, forfeit = false) => {
           </div>
           <div className="space-y-6">
             {matches.map((m, idx) => (
-              <div key={m.id} className="bg-slate-900 rounded-[3.5rem] p-10 border border-slate-800 shadow-2xl relative overflow-hidden group">
-                <div className="absolute top-0 left-0 bg-indigo-600 px-8 py-3 rounded-br-[2rem] text-[10px] font-black text-white uppercase italic shadow-lg">TUR {m.round} - MASA {m.tableNumber || idx+1}</div>
+              <div key={m.id} className="bg-[linear-gradient(180deg,#0e1c2f,#08131f)] rounded-[28px] p-6 border border-[#1d3550] shadow-[0_14px_36px_rgba(0,0,0,0.45)] relative overflow-hidden group">
+                <div className="absolute top-0 left-0 bg-[linear-gradient(135deg,#0e7490,#155e75)] px-[18px] py-[9px] rounded-br-2xl text-[11px] font-black text-white uppercase tracking-[0.14em]">TUR {m.round} - MASA {m.tableNumber || idx+1}</div>
                 <div className="flex justify-between items-center mt-10">
                   <div className="text-center flex-1">
-                    <p className="text-xl font-black text-white mb-4 h-16 flex items-center justify-center leading-tight uppercase">{m.p1}</p>
-                    <button onClick={() => giveWarning(m.id, "p1_warnings", m.p1)} className="bg-amber-500/10 text-amber-500 px-6 py-2.5 rounded-full text-[10px] font-black border border-amber-500/20 active:bg-amber-500 transition-all uppercase italic">İHTAR ({m.p1_warnings || 0})</button>
+                    <p className="text-lg tracking-[0.02em] font-black text-white mb-2.5 h-[52px] flex items-center justify-center leading-tight uppercase">{m.p1}</p>
+                    <button onClick={() => giveWarning(m.id, "p1_warnings", m.p1)} className="bg-amber-400/10 text-amber-400 px-4 py-[7px] rounded-full text-[11px] font-black tracking-[0.1em] border border-amber-400/30 active:bg-amber-500 active:text-slate-900 transition-all uppercase">İHTAR ({m.p1_warnings || 0})</button>
                   </div>
-                  <div className="px-4 text-slate-800 font-black italic text-xs uppercase tracking-tighter">VS</div>
+                  <div className="mx-2 w-8 h-8 shrink-0 flex items-center justify-center rounded-full border border-[#234363] bg-[#07111c] text-[10px] font-black text-slate-400 uppercase">VS</div>
                   <div className="text-center flex-1">
-                    <p className="text-xl font-black text-white mb-4 h-16 flex items-center justify-center leading-tight uppercase">{m.p2}</p>
-                    <button onClick={() => giveWarning(m.id, "p2_warnings", m.p2)} className="bg-amber-500/10 text-amber-500 px-6 py-2.5 rounded-full text-[10px] font-black border border-amber-500/20 active:bg-amber-500 transition-all uppercase italic">İHTAR ({m.p2_warnings || 0})</button>
+                    <p className="text-lg tracking-[0.02em] font-black text-white mb-2.5 h-[52px] flex items-center justify-center leading-tight uppercase">{m.p2}</p>
+                    <button onClick={() => giveWarning(m.id, "p2_warnings", m.p2)} className="bg-amber-400/10 text-amber-400 px-4 py-[7px] rounded-full text-[11px] font-black tracking-[0.1em] border border-amber-400/30 active:bg-amber-500 active:text-slate-900 transition-all uppercase">İHTAR ({m.p2_warnings || 0})</button>
                   </div>
                 </div>
                 {/* HAKEM KARTI ÜZERİNDEN DİNAMİK VERİ GİRİŞİ (KOORDİNATÖRÜN TANIMLADIĞI ALANLAR) */}
                 {selectedT?.customFields?.length > 0 && (
-                  <div className="mt-8 pt-6 border-t border-slate-800 space-y-3">
+                  <div className="mt-[22px] pt-[18px] border-t border-[#1d3550] space-y-3">
                     {selectedT.customFields.map((f, fIdx) => (
                       <div key={fIdx} className="flex items-center justify-between gap-3">
                         <input
@@ -280,22 +280,22 @@ const handleResult = async (m, score, wName, forfeit = false) => {
                           placeholder="0"
                           defaultValue={m.details?.[`p1_${f.label}`] ?? ""}
                           onBlur={(e) => updateDoc(doc(db, "matches", m.id), { [`details.p1_${f.label}`]: e.target.value })}
-                          className="w-20 bg-slate-950 border border-slate-700 rounded-2xl py-2.5 text-center font-black text-white outline-none focus:border-indigo-500"
+                          className="w-[72px] h-11 bg-[#07111c] border border-[#234363] rounded-[14px] text-center font-black text-white outline-none focus:border-cyan-500"
                         />
-                        <span className="text-[11px] font-black text-slate-400 uppercase tracking-wider truncate flex-1 text-center">{f.label}</span>
+                        <span className="text-[11px] font-black text-slate-400 uppercase tracking-[0.12em] truncate flex-1 text-center">{f.label}</span>
                         <input
                           type="number"
                           placeholder="0"
                           defaultValue={m.details?.[`p2_${f.label}`] ?? ""}
                           onBlur={(e) => updateDoc(doc(db, "matches", m.id), { [`details.p2_${f.label}`]: e.target.value })}
-                          className="w-20 bg-slate-950 border border-slate-700 rounded-2xl py-2.5 text-center font-black text-white outline-none focus:border-indigo-500"
+                          className="w-[72px] h-11 bg-[#07111c] border border-[#234363] rounded-[14px] text-center font-black text-white outline-none focus:border-cyan-500"
                         />
                       </div>
                     ))}
                   </div>
                 )}
 
-                <button onClick={() => { setDetails(m.details || {}); setSelectedMatch(m); }} className="w-full mt-12 bg-indigo-600 hover:bg-indigo-500 text-white py-6 rounded-[2.5rem] font-black text-sm tracking-[0.2em] shadow-2xl flex items-center justify-center gap-3"><Edit3 size={20}/> SONUÇ GİRİŞİ</button>
+                <button onClick={() => { setDetails(m.details || {}); setSelectedMatch(m); }} className="w-full mt-6 h-14 bg-[linear-gradient(135deg,#0e7490,#155e75)] hover:brightness-110 text-white rounded-[18px] font-black text-[13px] tracking-[0.18em] shadow-[0_10px_24px_rgba(14,116,144,0.45)] flex items-center justify-center gap-3 transition-all"><Edit3 size={18}/> SONUÇ GİRİŞİ</button>
               </div>
             ))}
           </div>
